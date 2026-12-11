@@ -40,9 +40,14 @@ foreach (['install', 'upgrade', 'uninstall', 'beforeOrderCreate', 'afterOrderCre
     containsContract($entry, 'public function ' . $method . '(', 'V10 生命周期/Hook');
 }
 containsContract($entry, "'name' => 'CommunityGroupBuy'", '稳定插件标识');
-containsContract($entry, "'version' => '1.0.0'", '插件版本');
+containsContract($entry, "'version' => '1.0.1'", '插件版本');
 containsContract($entry, "'author' => '006IDC'", '唯一作者');
-containsContract($entry, "where('name', 'PromoCode')", '官方优惠码依赖');
+containsContract($entry, 'GroupBuyService::assertPromoCodeEnabled()', '安装升级先核官方优惠码启用');
+containsContract($entry, "[\$table, 'target_client_id']", '安装升级核定向客户字段');
+containsContract($service, "where('name', 'PromoCode')", '官方优惠码启用状态来源');
+if (substr_count($service, 'self::assertPromoCodeEnabled();') < 2) {
+    failContract('开团和参团发券前须复核官方优惠码启用');
+}
 containsContract($entry, 'CREATE TABLE IF NOT EXISTS', '幂等迁移');
 containsContract($entry, 'addon_community_group_buy_group', '团表');
 containsContract($entry, 'addon_community_group_buy_member', '成员表');
@@ -78,6 +83,7 @@ containsContract($service, 'bcmul($unitLoss, \'10\', 2)', '0.1 元开团预留10
 containsContract($service, '$targetSize = 10;', '0.1 元固定10人团');
 containsContract($service, 'foreach ($members as $member)', '成团为每个成员发权益');
 containsContract($service, "'promo_code_id' => \$promoId", '成员只引用一个官方优惠码');
+containsContract($service, "'target_client_id' => \$clientId", '原生优惠码应绑定获券客户');
 containsContract($service, "'renew' => 0, 'loop' => 0", '续费与循环优惠禁用');
 containsContract($service, "'status' => 'prepared'", '下单并发准备');
 containsContract($service, '->lock(true)', '并发行锁');

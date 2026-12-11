@@ -69,6 +69,14 @@ final class GroupBuyService
         ];
     }
 
+    public static function assertPromoCodeEnabled()
+    {
+        $plugin = Db::name('plugin')->where('module', 'addon')->where('name', 'PromoCode')->find();
+        if (empty($plugin) || (int) $plugin['status'] !== 1) {
+            throw new \DomainException('请先安装并启用 V10 官方“优惠码插件(基础版)”');
+        }
+    }
+
     public static function products($param = [])
     {
         $keywords = trim((string) ($param['keywords'] ?? ''));
@@ -403,6 +411,7 @@ final class GroupBuyService
                         return self::groupResult($existing);
                     }
                 }
+                self::assertPromoCodeEnabled();
                 self::assertNoActiveMembership($clientId, (int) $product['id'], $mode);
                 if ($mode === 'subsidy') {
                     self::assertSubsidyLifetime($clientId, $settings['subsidy_lifetime_limit']);
@@ -473,6 +482,7 @@ final class GroupBuyService
                 if (!empty($existing)) {
                     return self::groupResult($group);
                 }
+                self::assertPromoCodeEnabled();
                 if ((string) $group['status'] !== 'gathering' || (int) $group['expire_time'] <= time()) {
                     throw new \DomainException('该拼团已成团或已过期');
                 }
@@ -515,14 +525,14 @@ final class GroupBuyService
 
     public static function beforeOrderCreate($param)
     {
-        $codes = self::codesFromOrderContext($param);
-        if (empty($codes)) {
-            return true;
-        }
-        if (count($codes) !== 1) {
-            return ['status' => 400, 'msg' => '一个订单只能使用一个团购权益码'];
-        }
         try {
+            $codes = self::issuedGroupCodes(self::codesFromOrderContext($param));
+            if (empty($codes)) {
+                return true;
+            }
+            if (count($codes) !== 1) {
+                return ['status' => 400, 'msg' => '一个订单只能使用一个团购权益码'];
+            }
             self::prepareOrder($codes[0], $param);
             return true;
         } catch (\Throwable $e) {
@@ -538,7 +548,7 @@ final class GroupBuyService
         }
         $codes = [];
         self::collectGroupCodes($customfield, $codes);
-        $codes = array_values(array_unique($codes));
+        $codes = self::issuedGroupCodes($codes);
         if (empty($codes)) {
             return true;
         }
@@ -684,7 +694,7 @@ final class GroupBuyService
                 Db::name('addon_promo_code_log')->where('addon_promo_code_id', $promoId)->where('order_id', $orderId)->delete();
                 $used = (int) Db::name('addon_promo_code_log')->where('addon_promo_code_id', $promoId)->count();
                 Db::name('addon_promo_code')->where('id', $promoId)->update([
-                    'used' => $used, 'status' => (int) $member['expire_time'] > time() ? 1 : 0, 'update_time' => time(),
+                    'used' => $used, 'update_time' => time(),
                 ]);
             }
             $nextStatus = (int) $member['expire_time'] > time() ? 'issued' : 'expired';
@@ -731,7 +741,6 @@ final class GroupBuyService
                     || (int) $member['expire_time'] > $now) {
                     return;
                 }
-                self::disableMemberCode($member);
                 self::releaseMemberReserve($member);
                 Db::name('addon_community_group_buy_member')->where('id', (int) $member['id'])
                     ->update(['status' => 'expired', 'reserved_loss' => '0.00', 'update_time' => $now]);
@@ -789,7 +798,8 @@ final class GroupBuyService
         }
         $promoId = (int) Db::name('addon_promo_code')->insertGetId([
             'code' => $code, 'type' => $type, 'value' => $value, 'status' => 1,
-            'client_type' => 'all', 'start_time' => $startTime, 'end_time' => $endTime,
+            'client_type' => 'all', 'client_level' => '', 'target_client_id' => $clientId,
+            'start_time' => $startTime, 'end_time' => $endTime,
             'max_times' => 1, 'used' => 0, 'single_user_once' => 1,
             'upgrade' => 0, 'host_upgrade' => 0, 'renew' => 0, 'loop' => 0,
             'cycle_limit' => 0, 'cycle' => '',
@@ -1230,10 +1240,27 @@ final class GroupBuyService
         if (!is_scalar($value)) {
             return;
         }
-        $candidate = strtoupper(trim((string) $value));
-        if (preg_match('/^GB[NS]-[A-F0-9]{32}$/', $candidate)) {
+        $candidate = trim((string) $value);
+        if (preg_match('/^G[ns][A-Za-z0-9]{7}$/Di', $candidate) && preg_match('/[0-9]/', $candidate)) {
             $codes[] = $candidate;
+            return;
         }
+        $legacy = strtoupper($candidate);
+        if (preg_match('/^GB[NS]-[A-F0-9]{32}$/D', $legacy)) {
+            $codes[] = $legacy;
+        }
+    }
+
+    private static function issuedGroupCodes($codes)
+    {
+        $issued = [];
+        foreach (array_unique($codes) as $code) {
+            $member = self::memberByCode($code);
+            if ($member) {
+                $issued[(int) $member['promo_code_id']] = $code;
+            }
+        }
+        return array_values($issued);
     }
 
     private static function memberByCode($code, $lock = false)
@@ -1282,14 +1309,6 @@ final class GroupBuyService
         } catch (\Throwable $e) {
         }
         return Money::min($discount, $amount);
-    }
-
-    private static function disableMemberCode($member)
-    {
-        $promoId = (int) ($member['promo_code_id'] ?? 0);
-        if ($promoId > 0) {
-            Db::name('addon_promo_code')->where('id', $promoId)->update(['status' => 0, 'update_time' => time()]);
-        }
     }
 
     private static function normalizeIds($value)
@@ -1371,9 +1390,19 @@ final class GroupBuyService
 
     private static function newCode($prefix)
     {
+        if ($prefix !== 'GBN' && $prefix !== 'GBS') {
+            throw new \InvalidArgumentException('未知拼团权益类型');
+        }
+        $alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
         do {
-            $code = $prefix . '-' . strtoupper(bin2hex(random_bytes(16)));
-        } while (Db::name('addon_promo_code')->where('code', $code)->count() > 0);
+            // V10's native goods-page input and PromoCodeValidate require exactly
+            // nine alphanumeric characters with upper, lower and digit classes.
+            $code = 'G' . ($prefix === 'GBS' ? 's' : 'n');
+            for ($i = 0; $i < 7; $i++) {
+                $code .= $alphabet[random_int(0, 61)];
+            }
+        } while (!preg_match('/[0-9]/', $code)
+            || Db::name('addon_promo_code')->where('code', $code)->count() > 0);
         return $code;
     }
 
