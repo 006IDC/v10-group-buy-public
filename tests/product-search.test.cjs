@@ -158,3 +158,43 @@ test('白名单纯新增或顺序变化不提示终止，实际移除才提示',
   assert.equal(removed.confirms, 1, '移除原有商品须确认');
   assert.deepEqual(removed.saved.normal_product_ids, [10]);
 });
+
+test('设置未加载完成或加载失败时禁止提交空白名单', async () => {
+  for (const failure of [false, true]) {
+    const nodes = new Map();
+    const get = id => {
+      if (!nodes.has(id)) nodes.set(id, element());
+      return nodes.get(id);
+    };
+    let finishSettings;
+    let putCount = 0;
+    const fetch = async (url, options = {}) => {
+      if (url.endsWith('/settings') && options.method === 'PUT') {
+        putCount++;
+        return { text: async () => JSON.stringify({ status: 200, data: {} }) };
+      }
+      if (url.endsWith('/settings')) {
+        if (failure) throw new Error('synthetic GET failure');
+        return new Promise(resolve => { finishSettings = resolve; });
+      }
+      const data = url.endsWith('/products') ? { list: [] } : { dependency: { enabled: true }, economics: { plans: [] } };
+      return { text: async () => JSON.stringify({ status: 200, data }) };
+    };
+    const context = {
+      document: { getElementById: get, createElement: element }, fetch,
+      window: { location: { pathname: '/admin/plugin/1/index.htm' }, confirm: () => true },
+      localStorage: { getItem: () => '' }, clearTimeout, setTimeout,
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/group-buy-admin.js'), 'utf8'), context);
+    await new Promise(resolve => setImmediate(resolve));
+    get('cgb-settings-form').submit({ preventDefault() {} });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(putCount, 0, failure ? 'GET 失败后不得 PUT' : 'GET 未完成时不得 PUT');
+    assert.match(get('cgb-message').textContent, /设置尚未加载，请刷新后重试/);
+    if (!failure) {
+      finishSettings({ text: async () => JSON.stringify({ status: 200, data: { settings: { normal_product_ids: [3], subsidy_product_ids: [] } } }) });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(putCount, 0, '加载完成不应自动补交此前拦下的保存');
+    }
+  }
+});

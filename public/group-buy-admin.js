@@ -113,6 +113,7 @@
 
   function saveSettings(event) {
     event.preventDefault();
+    if (!state.original) { message('设置尚未加载，请刷新后重试', false); return; }
     var removed = state.original && ((state.original.normal_product_ids || []).some(function (id) { return !contains(state.normal, id); })
       || (state.original.subsidy_product_ids || []).some(function (id) { return !contains(state.subsidy, id); })
       || (Number(state.original.subsidy_enabled) === 1 && !el('cgb-subsidy-enabled').checked));
