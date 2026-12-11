@@ -1,3 +1,5 @@
+> 1.0.1 的现行安装与升级见[安装说明](INSTALLATION.md)，兼容范围见[COMPATIBILITY](COMPATIBILITY.md)：指定10.7.5与已验PC场景，原生mobile和10.4.6未验。下文业务操作与预算例子供配置参考，旧版基线不扩大新版本承诺。
+
 # V10 商品拼团插件 · 使用说明
 
 面向 ZJMF-CBAP V10 的独立 Addon。管理员维护商品白名单，用户自助选择商品并开团，再邀请其他用户参与。
@@ -6,14 +8,14 @@
 
 ## 使用前确认
 
-- 当前公开发行：`1.0.0`；稳定身份为 `CommunityGroupBuy / community_group_buy`。
+- 当前源码版本：`1.0.1`；稳定身份为 `CommunityGroupBuy / community_group_buy`。
 - 已验证基线为 V10 10.4.6；设计范围为 10.4.6 至 10.x，其他小版本须先在隔离环境回归。
 - PHP 7.3+，需 BCMath、Mbstring；必须启用官方“优惠码插件（基础版）”`PromoCode`。本地构建 ZIP 另需 Zip 扩展。
 - 0.1 元模式默认关闭，是预算控制的获客补贴，不是保本方案。续费仍由 V10 按当时正常价格处理。
 
 ## 安装与首次配置
 
-1. 下载 `community_group_buy_1.0.0_v10_import.zip`，在 V10 Addon 管理中上传、安装并启用；不要上传 GitHub 自动生成的 Source code 压缩包。
+1. 下载 `community_group_buy_1.0.1_v10_import.zip`，在 V10 Addon 管理中上传、安装并启用；不要上传 GitHub 自动生成的 Source code 压缩包。
 2. 配置 V10 会员中心可信 HTTPS 地址，选择普通拼团商品白名单，验证 3 人、5 人、10 人团入口。
 3. 如需补贴模式，使用独立的基础商品白名单，先设置总预算、每用户终身次数、成团时限和成团后购买时间。
 4. 核对整团预留亏损后，再单独开启 0.1 元模式。

@@ -59,7 +59,15 @@ foreach (auditFiles($root) as $relative => $path) {
     }
     $content = (string) file_get_contents($path);
     foreach ($patterns as $label => $pattern) {
-        if (preg_match($pattern, $content)) {
+        if ($label === 'IPv4 地址') {
+            preg_match_all($pattern, $content, $matches);
+            $found = count(array_filter($matches[0], function ($address) {
+                return $address !== '127.0.0.1';
+            })) > 0;
+        } else {
+            $found = (bool) preg_match($pattern, $content);
+        }
+        if ($found) {
             $failures[] = $relative . ' 命中敏感信息规则：' . $label;
         }
     }
@@ -67,7 +75,7 @@ foreach (auditFiles($root) as $relative => $path) {
         foreach ($urls[1] as $host) {
             $host = strtolower((string) $host);
             if ($host !== ''
-                && !in_array($host, ['example.com', 'github.com', 'img.shields.io'], true)
+                && !in_array($host, ['example.com', 'github.com', 'img.shields.io', '127.0.0.1'], true)
                 && substr($host, -12) !== '.example.com') {
                 $failures[] = $relative . ' 含非示例域名：' . $host;
             }

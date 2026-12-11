@@ -2,7 +2,7 @@
 <?php
 
 $root = dirname(__DIR__);
-$slug = basename($root);
+$slug = 'community_group_buy';
 $files = require __DIR__ . '/release_files.php';
 
 function releaseFail($message)
@@ -14,10 +14,6 @@ function releaseFail($message)
 if (!extension_loaded('zip')) {
     releaseFail('需要 PHP Zip 扩展');
 }
-if ($slug !== 'community_group_buy') {
-    releaseFail('插件目录必须命名为 community_group_buy');
-}
-
 $entry = (string) file_get_contents($root . '/CommunityGroupBuy.php');
 if (preg_match("/['\"]version['\"]\s*=>\s*['\"]([0-9]+\.[0-9]+\.[0-9]+)['\"]/", $entry, $match) !== 1) {
     releaseFail('无法读取插件版本');

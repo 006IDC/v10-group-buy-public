@@ -1,10 +1,15 @@
 # V10 商品拼团插件（开源版）
 
+**发行版本：** [v1.0.1](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.1)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [发行验证](docs/RELEASE-1.0.1.md)。
+
+仅支持声明已验的指定10.7.5与PC场景；原生mobile、10.4.6及真实渠道未外推。同公开旧版走原生本地升级，不用卸载重装代替。
+
+
 适用于 ZJMF-CBAP V10 的商品拼团 Addon，支持 3、5、10 人团及独立可控的 0.1 元获客补贴模式。
 
 [使用文档](docs/repository-guide.md) · [部署说明](DEPLOYMENT.md) · [版本下载](https://github.com/006IDC/v10-group-buy-public/releases) · [更新记录](CHANGELOG.md)
 
-**当前发行：** [v1.0.0](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.0)
+
 
 ## 主要功能
 
@@ -15,9 +20,9 @@
 
 ## 安装与升级
 
-已验证基线：V10 10.4.6；PHP 7.3+，需 BCMath 与 Mbstring 扩展，依赖官方 PromoCode。
+1.0.1仅以指定10.7.5为已验基线；PHP7.4.34、BCMath/Mbstring，官方PromoCode4.2.3。10.4.6未验。
 
-1. 从 [Releases](https://github.com/006IDC/v10-group-buy-public/releases) 下载 `community_group_buy_1.0.0_v10_import.zip`，通过 V10 Addon 管理导入、安装并启用。
+1. 从 [Releases](https://github.com/006IDC/v10-group-buy-public/releases) 下载 `community_group_buy_1.0.1_v10_import.zip`，通过 V10 Addon 管理导入、安装并启用。
 2. 保持 `CommunityGroupBuy / community_group_buy` 身份；升级前备份数据库与插件目录，不用卸载重装代替常规升级。详细步骤见[部署说明](DEPLOYMENT.md)和[使用文档](docs/repository-guide.md)。
 
 > 其他 V10 10.x 小版本上线前须隔离回归。0.1 元模式是预算补贴，默认关闭，不是保本承诺。
@@ -25,7 +30,7 @@
 <details>
 <summary>从源码开发构建</summary>
 
-源码目录仍须命名为 `community_group_buy`；仓库技术名与插件安装身份分别维护：
+安装包内的插件目录固定为 `community_group_buy`；源码仓目录可使用克隆时的默认名称，仓库技术名与插件安装身份分别维护：
 
 ```bash
 git clone https://github.com/006IDC/v10-group-buy-public.git community_group_buy

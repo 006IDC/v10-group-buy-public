@@ -312,16 +312,21 @@
       var wrap = node('div', 'cgb-entitlement ' + (special ? 'is-special' : ''));
       wrap.appendChild(node('strong', '', title));
       wrap.appendChild(node('code', '', code));
+      var legacyGuiCode = code.length > 9;
+      if (legacyGuiCode) {
+        wrap.appendChild(node('p', 'cgb-muted', '旧权益码超出当前商品页输入限制。权益未变更，请联系管理员核对。'));
+      }
       var actions = node('div', 'cgb-actions');
-      var copyButton = button('复制权益码', '', function () {
-        copyWithFeedback(code, null, copyButton, '复制权益码');
+      var copyLabel = legacyGuiCode ? '复制旧权益码' : '复制权益码';
+      var copyButton = button(copyLabel, '', function () {
+        copyWithFeedback(code, null, copyButton, copyLabel);
       });
       var buy = node('a', 'cgb-btn is-primary', '前往购买');
       buy.href = url;
       buy.target = '_blank';
       buy.rel = 'noopener noreferrer';
       actions.appendChild(copyButton);
-      actions.appendChild(buy);
+      if (!legacyGuiCode) actions.appendChild(buy);
       wrap.appendChild(actions);
       return wrap;
     }
