@@ -1,8 +1,8 @@
 # V10 商品拼团插件（开源版）
 
-**当前源码：** 1.0.2 待验候选；[已发布 1.0.1](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.1)。[安装与升级](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [上一版验证](docs/RELEASE-1.0.1.md)。
+**当前版本：** [1.0.2](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.2)。[首次使用](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [验收](docs/RELEASE-1.0.2.md)。
 
-仅支持声明已验的指定10.7.5与PC场景；原生mobile、10.4.6及真实渠道未外推。同公开旧版走原生本地升级，不用卸载重装代替。
+支持指定10.7.5原包；官方默认 PC 主题同时提供响应式手机 H5。具体已验业务见兼容范围，10.4.6、独立 mobile 与第三方主题未验。同公开旧版走原生本地升级，不用卸载重装代替。
 
 
 适用于 ZJMF-CBAP V10 的商品拼团 Addon，支持 3、5、10 人团及独立可控的 0.1 元获客补贴模式。
@@ -20,9 +20,9 @@
 
 ## 安装与升级
 
-1.0.2 的目标基线为指定10.7.5；PHP7.4.34、BCMath/Mbstring，官方PromoCode4.2.3。新版原生验收待完成，10.4.6未验。
+1.0.2 的目标基线为指定10.7.5；PHP7.4.34、BCMath/Mbstring，官方PromoCode4.2.3。最终同包原生验收已完成，10.4.6未验。
 
-1. 已发布 1.0.1 的下载见 [Releases](https://github.com/006IDC/v10-group-buy-public/releases)；1.0.2 候选包待同包验收后提供。通过 V10 Addon 管理导入安装包、安装并启用。
+1. 从 [v1.0.2 Release](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.2) 下载安装ZIP并核对摘要。通过 V10 Addon 管理导入安装包、安装并启用。
 2. 保持 `CommunityGroupBuy / community_group_buy` 身份；升级前备份数据库与插件目录，不用卸载重装代替常规升级。详细步骤见[部署说明](DEPLOYMENT.md)和[使用文档](docs/repository-guide.md)。
 
 > 其他 V10 10.x 小版本上线前须隔离回归。0.1 元模式是预算补贴，默认关闭，不是保本承诺。
