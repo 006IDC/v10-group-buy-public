@@ -6,12 +6,17 @@ const path = require('node:path');
 
 function element(tag = 'div') {
   const item = {
-    tag, children: [], value: '', textContent: '', className: '', hidden: false,
+    tag, children: [], value: '', className: '', hidden: false,
     classList: { toggle() {} },
     appendChild(child) { this.children.push(child); return child; },
     addEventListener(name, handler) { this[name] = handler; },
     querySelectorAll() { return []; },
   };
+  let content = '';
+  Object.defineProperty(item, 'textContent', {
+    get() { return content; },
+    set(value) { content = String(value); item.children = []; },
+  });
   return item;
 }
 
@@ -101,4 +106,55 @@ test('已选商品后来隐藏时，管理员仍可移出白名单', async () =>
   get('cgb-settings-form').submit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(saved.normal_product_ids, []);
+});
+
+test('白名单纯新增或顺序变化不提示终止，实际移除才提示', async () => {
+  async function saveFrom(initialIds, changedId, checked) {
+    const nodes = new Map();
+    const get = id => {
+      if (!nodes.has(id)) nodes.set(id, element());
+      return nodes.get(id);
+    };
+    let confirms = 0;
+    let saved = null;
+    const fetch = async (url, options = {}) => {
+      let data;
+      if (url.endsWith('/settings') && options.method === 'PUT') {
+        saved = JSON.parse(options.body);
+        data = {};
+      } else if (url.endsWith('/settings')) {
+        data = { settings: { normal_product_ids: initialIds, subsidy_product_ids: [] } };
+      } else if (url.endsWith('/products')) {
+        data = { list: [3, 10, 24].map(id => ({ id, name: '商品' + id, hidden: 0, pay_type: 'onetime', price: '100.00' })) };
+      } else if (url.endsWith('/dashboard')) {
+        data = { dependency: { enabled: true }, economics: { plans: [] } };
+      } else throw new Error('unexpected request: ' + url);
+      return { text: async () => JSON.stringify({ status: 200, data }) };
+    };
+    const context = {
+      document: { getElementById: get, createElement: element }, fetch,
+      window: { location: { pathname: '/admin/plugin/1/index.htm' }, confirm: () => { confirms++; return true; } },
+      localStorage: { getItem: () => '' }, clearTimeout, setTimeout,
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/group-buy-admin.js'), 'utf8'), context);
+    await new Promise(resolve => setImmediate(resolve));
+    if (changedId !== null) {
+      const option = get('cgb-normal-products').children.find(item => item.children.some(child => child.children.some(title => title.textContent === '商品' + changedId)));
+      assert.ok(option, '应显示目标商品');
+      const checkbox = option.children.find(child => child.tag === 'input');
+      checkbox.checked = checked;
+      checkbox.onchange();
+    }
+    get('cgb-settings-form').submit({ preventDefault() {} });
+    await new Promise(resolve => setImmediate(resolve));
+    return { confirms, saved };
+  }
+  const added = await saveFrom([3, 10], 24, true);
+  assert.equal(added.confirms, 0, '只新增商品不应弹出移除确认');
+  assert.deepEqual(added.saved.normal_product_ids, [3, 10, 24]);
+  const reordered = await saveFrom([10, 3], null, false);
+  assert.equal(reordered.confirms, 0, '原列表仅顺序不同不应弹出移除确认');
+  const removed = await saveFrom([3, 10], 3, false);
+  assert.equal(removed.confirms, 1, '移除原有商品须确认');
+  assert.deepEqual(removed.saved.normal_product_ids, [10]);
 });

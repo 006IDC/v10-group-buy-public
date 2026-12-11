@@ -29,7 +29,6 @@
   function date(value) { return Number(value) > 0 ? new Date(Number(value) * 1000).toLocaleString() : '-'; }
   function contains(list, id) { return list.indexOf(Number(id)) !== -1; }
   function toggle(list, id, checked) { id = Number(id); var at = list.indexOf(id); if (checked && at === -1) list.push(id); if (!checked && at !== -1) list.splice(at, 1); list.sort(function (a, b) { return a - b; }); }
-  function sameIds(left, right) { return (left || []).slice().sort().join(',') === (right || []).slice().sort().join(','); }
   function selectable(product) { return !Number(product.hidden) && String(product.pay_type) !== 'free'; }
 
   function renderDashboard(data) {
@@ -114,7 +113,8 @@
 
   function saveSettings(event) {
     event.preventDefault();
-    var removed = state.original && (!sameIds(state.original.normal_product_ids, state.normal) || !sameIds(state.original.subsidy_product_ids, state.subsidy)
+    var removed = state.original && ((state.original.normal_product_ids || []).some(function (id) { return !contains(state.normal, id); })
+      || (state.original.subsidy_product_ids || []).some(function (id) { return !contains(state.subsidy, id); })
       || (Number(state.original.subsidy_enabled) === 1 && !el('cgb-subsidy-enabled').checked));
     if (removed && !window.confirm('这次保存会终止已移出商品的未成团，已成团权益不受影响。确定继续吗？')) return;
     var button = el('cgb-save'); var oldText = button.textContent; button.disabled = true; button.textContent = '正在保存…';
