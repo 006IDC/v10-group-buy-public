@@ -4,8 +4,9 @@
   if (!root) return;
   var adminSegment = window.location.pathname.split('/').filter(Boolean)[0] || 'admin';
   var apiBase = '/' + adminSegment + '/v1/community_group_buy';
-  var state = { products: [], settings: null, original: null, normal: [], subsidy: [] };
+  var state = { products: [], searchResults: { normal: null, subsidy: null }, settings: null, original: null, normal: [], subsidy: [] };
   var messageTimer = 0;
+  var searchTimers = { normal: 0, subsidy: 0 };
 
   function el(id) { return document.getElementById(id); }
   function node(tag, className, text) { var n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; }
@@ -28,7 +29,6 @@
   function date(value) { return Number(value) > 0 ? new Date(Number(value) * 1000).toLocaleString() : '-'; }
   function contains(list, id) { return list.indexOf(Number(id)) !== -1; }
   function toggle(list, id, checked) { id = Number(id); var at = list.indexOf(id); if (checked && at === -1) list.push(id); if (!checked && at !== -1) list.splice(at, 1); list.sort(function (a, b) { return a - b; }); }
-  function sameIds(left, right) { return (left || []).slice().sort().join(',') === (right || []).slice().sort().join(','); }
   function selectable(product) { return !Number(product.hidden) && String(product.pay_type) !== 'free'; }
 
   function renderDashboard(data) {
@@ -49,19 +49,29 @@
     var box = el(containerId); box.textContent = '';
     var selected = mode === 'normal' ? state.normal : state.subsidy;
     var keyword = String(search || '').trim().toLowerCase();
-    var visible = state.products.filter(function (product) {
+    var source = keyword && state.searchResults[mode] ? state.searchResults[mode] : state.products;
+    var visible = source.filter(function (product) {
       return !keyword || String(product.id).indexOf(keyword) !== -1 || String(product.name || '').toLowerCase().indexOf(keyword) !== -1;
     });
     visible.forEach(function (product) {
-      var label = node('label', 'cgb-product-option' + (selectable(product) ? '' : ' is-disabled'));
-      var input = document.createElement('input'); input.type = 'checkbox'; input.checked = contains(selected, product.id); input.disabled = !selectable(product);
-      input.onchange = function () { toggle(selected, product.id, input.checked); label.classList.toggle('is-selected', input.checked); };
+      var wasSelected = contains(selected, product.id);
+      var label = node('label', 'cgb-product-option' + (selectable(product) || wasSelected ? '' : ' is-disabled'));
+      var input = document.createElement('input'); input.type = 'checkbox'; input.checked = wasSelected; input.disabled = !selectable(product) && !wasSelected;
+      input.onchange = function () {
+        toggle(selected, product.id, input.checked);
+        label.classList.toggle('is-selected', input.checked);
+        if (!selectable(product) && !input.checked) {
+          input.disabled = true;
+          label.classList.toggle('is-disabled', true);
+        }
+      };
       label.classList.toggle('is-selected', input.checked);
       var content = node('span'); var title = node('strong', '', product.name || '未命名商品'); title.appendChild(node('small', '', ' #' + product.id)); content.appendChild(title);
       var meta = mode === 'subsidy'
         ? '基础售价 ¥' + money(product.price) + ' · 10人团预留亏损 ¥' + money(product.subsidy_group_loss)
         : '基础售价 ¥' + money(product.price) + (product.group_name ? ' · ' + product.group_name : '');
-      if (!selectable(product)) meta += Number(product.hidden) ? ' · 已隐藏，不可选' : ' · 免费商品，不可选';
+      if (!selectable(product)) meta += Number(product.hidden) ? ' · 已隐藏' : ' · 免费商品';
+      if (!selectable(product)) meta += wasSelected ? '，只可取消' : '，不可选';
       content.appendChild(node('small', '', meta)); label.appendChild(input); label.appendChild(content); box.appendChild(label);
     });
     if (!visible.length) box.appendChild(node('p', 'cgb-empty', '没有匹配的商品'));
@@ -69,6 +79,25 @@
   function renderProducts() {
     productPicker('cgb-normal-products', 'normal', el('cgb-normal-search').value);
     productPicker('cgb-subsidy-products', 'subsidy', el('cgb-subsidy-search').value);
+  }
+  function searchProducts(mode) {
+    var input = el(mode === 'normal' ? 'cgb-normal-search' : 'cgb-subsidy-search');
+    var keyword = input.value.trim();
+    clearTimeout(searchTimers[mode]);
+    state.searchResults[mode] = null;
+    renderProducts();
+    if (!keyword) return;
+    searchTimers[mode] = setTimeout(function () {
+      request('/products?keywords=' + encodeURIComponent(keyword)).then(function (data) {
+        if (input.value.trim() !== keyword) return;
+        var found = data.list || [];
+        state.searchResults[mode] = found;
+        found.forEach(function (product) {
+          if (!state.products.some(function (known) { return Number(known.id) === Number(product.id); })) state.products.push(product);
+        });
+        renderProducts();
+      }).catch(function (error) { if (input.value.trim() === keyword) message(error.message, false); });
+    }, 250);
   }
   function fillSettings(settings) {
     state.settings = settings; state.original = JSON.parse(JSON.stringify(settings));
@@ -84,7 +113,9 @@
 
   function saveSettings(event) {
     event.preventDefault();
-    var removed = state.original && (!sameIds(state.original.normal_product_ids, state.normal) || !sameIds(state.original.subsidy_product_ids, state.subsidy)
+    if (!state.original) { message('设置尚未加载，请刷新后重试', false); return; }
+    var removed = state.original && ((state.original.normal_product_ids || []).some(function (id) { return !contains(state.normal, id); })
+      || (state.original.subsidy_product_ids || []).some(function (id) { return !contains(state.subsidy, id); })
       || (Number(state.original.subsidy_enabled) === 1 && !el('cgb-subsidy-enabled').checked));
     if (removed && !window.confirm('这次保存会终止已移出商品的未成团，已成团权益不受影响。确定继续吗？')) return;
     var button = el('cgb-save'); var oldText = button.textContent; button.disabled = true; button.textContent = '正在保存…';
@@ -125,7 +156,8 @@
       if (tab === 'groups') loadGroups(false);
     };
   });
-  el('cgb-normal-search').oninput = renderProducts; el('cgb-subsidy-search').oninput = renderProducts;
+  el('cgb-normal-search').oninput = function () { searchProducts('normal'); };
+  el('cgb-subsidy-search').oninput = function () { searchProducts('subsidy'); };
   el('cgb-settings-form').addEventListener('submit', saveSettings); el('cgb-refresh-groups').onclick = function () { loadGroups(true); };
   Promise.all([loadProducts(), loadSettings(), loadDashboard()]).catch(function (error) { message(error.message, false); });
 })();

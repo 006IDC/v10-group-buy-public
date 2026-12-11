@@ -86,14 +86,25 @@ final class GroupBuyService
             ->where('p.product_id', 0)
             ->field('p.id,p.name,p.pay_type,p.price,p.cycle,p.hidden,p.stock_control,p.qty,pg.name as group_name');
         if ($keywords !== '') {
-            $query->where(function ($q) use ($keywords) {
-                $q->where('p.name', 'like', '%' . $keywords . '%');
-                if (ctype_digit($keywords)) {
-                    $q->whereOr('p.id', (int) $keywords);
-                }
-            });
+            if (ctype_digit($keywords)) {
+                $query->where('p.id', (int) $keywords);
+            } else {
+                $query->where('p.name', 'like', '%' . $keywords . '%');
+            }
         }
         $list = $query->order('p.id', 'desc')->limit(500)->select()->toArray();
+        if ($keywords === '') {
+            $selected = array_unique(array_merge($settings['normal_product_ids'], $settings['subsidy_product_ids']));
+            $missing = array_diff($selected, array_column($list, 'id'));
+            if ($missing) {
+                $older = Db::name('product')->alias('p')
+                    ->leftJoin('product_group pg', 'pg.id=p.product_group_id')
+                    ->where('p.product_id', 0)->whereIn('p.id', $missing)
+                    ->field('p.id,p.name,p.pay_type,p.price,p.cycle,p.hidden,p.stock_control,p.qty,pg.name as group_name')
+                    ->order('p.id', 'desc')->select()->toArray();
+                $list = array_merge($list, $older);
+            }
+        }
         foreach ($list as &$row) {
             $row = self::decorateProduct($row);
             $row['normal_eligible'] = in_array($row['id'], $settings['normal_product_ids'], true) ? 1 : 0;
