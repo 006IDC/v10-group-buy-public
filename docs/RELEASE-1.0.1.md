@@ -10,4 +10,6 @@
 
 使用条件：需启用指定10.7.5配套PromoCode4.2.3。旧36位码不自动迁移，先只读列清单，历史写入另授权。仍有明确的官方券私表与后置订单Hook兼容依赖，升级依赖须重验。
 
-下载 `community_group_buy_1.0.1_v10_import.zip` 并核本目录校验文件。源码提交 `1e965256dc68613ac3a40691f60e388915f2b0f9`；安装包SHA256 `2da57a2e746672fb5fddd723d243c51562a64d4a718b33ffa3a4fa8c29025fc0`。不要把GitHub自动源码压缩包当作插件安装包。
+下载 `community_group_buy_1.0.1_v10_import.zip` 并核本目录校验文件。本地已验候选来源提交（未作为公开 tag 提交）`1e965256dc68613ac3a40691f60e388915f2b0f9`；安装包SHA256 `2da57a2e746672fb5fddd723d243c51562a64d4a718b33ffa3a4fa8c29025fc0`。不要把GitHub自动源码压缩包当作插件安装包。
+
+公开源码以本版本 tag 实际指向的提交为准，见对应 GitHub Release 正文中的公开源码链接。
