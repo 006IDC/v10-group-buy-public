@@ -1,6 +1,6 @@
-# 商品拼团 v1.0.6 安装与升级
+# 商品拼团 v1.0.7 安装与升级
 
-[下载 community_group_buy_1.0.6_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.6/community_group_buy_1.0.6_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
+[下载 community_group_buy_1.0.7_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.7/community_group_buy_1.0.7_v10_import.zip) · 正式版。可用 Release 附件 `SHA256SUMS.txt` 核对摘要。不要下载 Source code。
 
 先启用官方优惠码基础版 PromoCode 4.2.3。
 
@@ -8,7 +8,7 @@
 
 入口文件应为 `public/plugins/addon/community_group_buy/CommunityGroupBuy.php`。
 
-同一插件从 1.0.5 升级时，先备份原目录和数据库，按上面的目录覆盖本插件文件，在后台选择「本地升级」，核对版本和原配置。不要卸载重装或替换整个分类目录。
+同一插件从 1.0.6 升级时，先备份原目录和数据库，按上面的目录覆盖本插件文件，在后台选择「本地升级」，核对版本、启停状态、原配置和自定义菜单名称。不要卸载重装或替换整个分类目录。
 
 目标目录：`public/plugins/addon/community_group_buy`。安装后分配权限；数字菜单ID使用本机原生导航。升级须先保存源码和数据库恢复物，再走原生本地升级，核旧业务，不用卸载重装代替升级。
 

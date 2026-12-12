@@ -19,7 +19,7 @@ class CommunityGroupBuy extends Plugin
         'title' => '商品拼团',
         'description' => '用户自助选商品发起3人、5人、10人团，支持白名单内10人全0.1元基础款，只优惠首次开通。',
         'author' => '006IDC',
-        'version' => '1.0.6',
+        'version' => '1.0.7',
     ];
 
     public function install()
@@ -219,6 +219,8 @@ class CommunityGroupBuy extends Plugin
 
     private function ensureHookRegistrations()
     {
+        $enabled = (int) Db::name('plugin')->where('module', 'addon')
+            ->where('name', $this->info['name'])->value('status');
         $hooks = [
             'before_order_create',
             'after_order_create',
@@ -239,7 +241,7 @@ class CommunityGroupBuy extends Plugin
             if (empty($rows)) {
                 Db::name('plugin_hook')->insert([
                     'name' => $hook,
-                    'status' => 1,
+                    'status' => $enabled,
                     'plugin' => 'CommunityGroupBuy',
                     'module' => 'addon',
                     'order' => 0,
@@ -247,7 +249,7 @@ class CommunityGroupBuy extends Plugin
                 continue;
             }
             $keepId = (int) $rows[0]['id'];
-            Db::name('plugin_hook')->where('id', $keepId)->update(['status' => 1]);
+            Db::name('plugin_hook')->where('id', $keepId)->update(['status' => $enabled]);
             if (count($rows) > 1) {
                 Db::name('plugin_hook')->whereIn('id', array_map('intval', array_column(array_slice($rows, 1), 'id')))->delete();
             }
@@ -279,7 +281,7 @@ class CommunityGroupBuy extends Plugin
             ]);
         } else {
             $navId = (int) $nav['id'];
-            Db::name('nav')->where('id', $navId)->update(['url' => $url, 'icon' => 'shopping-cart']);
+            Db::name('nav')->where('id', $navId)->update(['url' => $url]);
         }
         if ($navId <= 0) {
             throw new \RuntimeException('团购用户中心导航补齐失败');
@@ -298,9 +300,10 @@ class CommunityGroupBuy extends Plugin
                 'create_time' => time(),
             ]);
         } else {
-            Db::name('menu')->where('id', (int) $menu['id'])->update([
-                'name' => $label, 'url' => $url, 'icon' => 'shopping-cart',
-            ]);
+            // Keep site-specific names and icons. Only repair unresolved labels.
+            Db::name('menu')->where('id', (int) $menu['id'])->update(['url' => $url]);
+            Db::name('menu')->where('id', (int) $menu['id'])
+                ->whereIn('name', ['', $name])->update(['name' => $label]);
         }
     }
 
@@ -347,6 +350,7 @@ class CommunityGroupBuy extends Plugin
         if ($label === '' || $label === $name) {
             $label = '商品拼团';
         }
-        Db::name('menu')->where('type', 'admin')->where('nav_id', $navId)->update(['name' => $label]);
+        Db::name('menu')->where('type', 'admin')->where('nav_id', $navId)
+            ->whereIn('name', ['', $name])->update(['name' => $label]);
     }
 }

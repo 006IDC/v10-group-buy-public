@@ -1,6 +1,6 @@
 {
-  "version": "v1.0.6",
-  "installer": "community_group_buy_1.0.6_v10_import.zip",
+  "version": "v1.0.7",
+  "installer": "community_group_buy_1.0.7_v10_import.zip",
   "prerelease": false,
   "runtime_members": 20,
   "install_directory": "public/plugins/addon/community_group_buy",
