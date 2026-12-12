@@ -38,6 +38,8 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: bcmath, mbstring, pdo_sqlite, zip
           coverage: none
+      - name: Preserve plugin state on upgrade
+        run: php tests/upgrade_state.php
       - name: PHP syntax
         run: find . -type f -name '*.php' -not -path './dist/*' -print0 | xargs -0 -n1 php -l
       - name: Contract and money tests

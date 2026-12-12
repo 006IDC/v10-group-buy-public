@@ -38,14 +38,24 @@ foreach ($files as $relative) {
 }
 ksort($expected, SORT_STRING);
 
+// Normalize ZIP metadata so the tagged build matches the tested installer.
+putenv('TZ=UTC');
 $zip = new ZipArchive();
 if ($zip->open($output, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
     releaseFail('无法创建发布包');
 }
 try {
     foreach ($files as $relative) {
-        if (!$zip->addFile($root . '/' . $relative, 'addon/' . $slug . '/' . $relative)) {
+        $member = 'addon/' . $slug . '/' . $relative;
+        if (!$zip->addFile($root . '/' . $relative, $member)) {
             releaseFail('无法写入：' . $relative);
+        }
+        if (method_exists($zip, 'setMtimeName') && !$zip->setMtimeName($member, 946684800)) {
+            releaseFail('无法设置发布时间：' . $relative);
+        }
+        if (!$zip->setExternalAttributesName($member, ZipArchive::OPSYS_UNIX, 0100644 << 16)
+            || !$zip->setCompressionName($member, ZipArchive::CM_STORE)) {
+            releaseFail('无法设置发布元数据：' . $relative);
         }
     }
 } finally {
