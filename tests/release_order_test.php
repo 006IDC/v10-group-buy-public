@@ -86,6 +86,7 @@ namespace {
     use addon\community_group_buy\model\GroupBuyService;
     use think\facade\Db;
 
+    require __DIR__ . '/native_models.php';
     require dirname(__DIR__) . '/lib/Money.php';
     require dirname(__DIR__) . '/model/GroupBuyService.php';
 
@@ -104,7 +105,7 @@ namespace {
             ]],
             'order' => [['id' => 42, 'status' => 'Cancelled']],
             'addon_promo_code_log' => [[
-                'addon_promo_code_id' => 9, 'order_id' => 42,
+                'addon_promo_code_id' => 9, 'order_id' => 42, 'client_id' => 7,
             ]],
             'addon_promo_code' => [['id' => 9, 'status' => $status, 'used' => 1]],
         ];
@@ -125,6 +126,19 @@ namespace {
         || Db::$rows['addon_promo_code'][0]['used'] !== 0) {
         fwrite(STDERR, "FAIL: 正常券撤单后仍应可用且用量归零\n");
         exit(1);
+    }
+
+    releaseFixture(1);
+    $other = [
+        ['addon_promo_code_id' => 9, 'order_id' => 43, 'client_id' => 7],
+        ['addon_promo_code_id' => 9, 'order_id' => 42, 'client_id' => 8],
+        ['addon_promo_code_id' => 10, 'order_id' => 42, 'client_id' => 7],
+    ];
+    Db::$rows['addon_promo_code_log'] = array_merge(Db::$rows['addon_promo_code_log'], $other);
+    GroupBuyService::releaseOrder(42, 'cancel');
+    GroupBuyService::releaseOrder(42, 'delete');
+    if (Db::$rows['addon_promo_code_log'] !== $other || Db::$rows['addon_promo_code'][0]['used'] !== 2) {
+        throw new \RuntimeException('撤单只能释放本客户、本券、本订单的核销');
     }
 
     releaseFixture(1, time() - 1);

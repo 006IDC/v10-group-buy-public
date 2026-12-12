@@ -3,6 +3,12 @@
 namespace addon\community_group_buy\model;
 
 use addon\community_group_buy\lib\Money;
+use addon\promo_code\model\PromoCodeLogModel;
+use addon\promo_code\model\PromoCodeModel;
+use addon\promo_code\model\PromoCodeProductModel;
+use app\admin\model\PluginModel;
+use app\common\model\OrderItemModel;
+use app\common\model\OrderModel;
 use app\common\model\ProductModel;
 use think\facade\Db;
 
@@ -60,7 +66,7 @@ final class GroupBuyService
 
     public static function dependencyStatus()
     {
-        $plugin = Db::name('plugin')->where('module', 'addon')->where('name', 'PromoCode')->find();
+        $plugin = PluginModel::where('module', 'addon')->where('name', 'PromoCode')->find();
         return [
             'installed' => !empty($plugin),
             'enabled' => !empty($plugin) && (int) $plugin['status'] === 1,
@@ -70,7 +76,7 @@ final class GroupBuyService
 
     public static function assertPromoCodeEnabled()
     {
-        if (!self::dependencyStatus()['enabled']) {
+        if (!(new PluginModel())->checkPlugin('PromoCode', 'addon')) {
             throw new \DomainException('请先安装并启用 V10 官方“优惠码插件(基础版)”');
         }
     }
@@ -575,7 +581,7 @@ final class GroupBuyService
                 throw new \RuntimeException('团购权益码不存在');
             }
             $group = Db::name('addon_community_group_buy_group')->where('id', (int) $member['group_id'])->lock(true)->find();
-            $order = Db::name('order')->where('id', $orderId)->lock(true)->find();
+            $order = OrderModel::where('id', $orderId)->lock(true)->find();
             if (empty($group) || empty($order) || (string) $order['type'] !== 'new') {
                 throw new \RuntimeException('团购权益只能用于新购订单');
             }
@@ -590,7 +596,7 @@ final class GroupBuyService
             }
             $mode = self::effectiveMode($group, $code);
             $productId = self::effectiveProductId($group, (int) $member['promo_code_id']);
-            $items = Db::name('order_item')->where('order_id', $orderId)
+            $items = OrderItemModel::where('order_id', $orderId)
                 ->where('type', 'host')->select()->toArray();
             if (count($items) !== 1 || (int) $items[0]['product_id'] !== $productId) {
                 throw new \RuntimeException('团购订单必须且只能包含一件对应商品');
@@ -613,10 +619,15 @@ final class GroupBuyService
         return true;
     }
 
+    private static function redemption($member, $orderId)
+    {
+        return PromoCodeLogModel::where('addon_promo_code_id', (int) $member['promo_code_id'])
+            ->where('order_id', $orderId)->where('client_id', (int) $member['client_id'])->find();
+    }
+
     private static function requireRedemption($member, $orderId)
     {
-        $log = Db::name('addon_promo_code_log')->where('addon_promo_code_id', (int) $member['promo_code_id'])
-            ->where('order_id', $orderId)->where('client_id', (int) $member['client_id'])->find();
+        $log = self::redemption($member, $orderId);
         if (!$log) {
             throw new \RuntimeException('团购权益未核销，订单已取消，请核对优惠码后重试');
         }
@@ -642,8 +653,8 @@ final class GroupBuyService
             return;
         }
         $log = self::requireRedemption($member, $orderId);
-        $amount = Db::name('order')->where('id', $orderId)->value('amount');
-        $total = Db::name('order_item')->where('order_id', $orderId)->sum('amount');
+        $amount = OrderModel::where('id', $orderId)->value('amount');
+        $total = OrderItemModel::where('order_id', $orderId)->sum('amount');
         if (!is_numeric($amount) || bccomp((string) $amount, $member['final_amount'], 2) !== 0
             || bccomp((string) $amount, (string) $total, 2) !== 0) {
             throw new \RuntimeException('团购结算与实际订单金额不一致，请重新核价');
@@ -673,12 +684,11 @@ final class GroupBuyService
             if (empty($member) || in_array((string) $member['status'], ['used', 'refunded'], true)) {
                 return;
             }
-            $order = Db::name('order')->where('id', $orderId)->find();
+            $order = OrderModel::where('id', $orderId)->find();
             if (empty($order) || (string) $order['status'] !== 'Paid') {
                 return;
             }
-            $promoLog = (int) $member['promo_code_id'] > 0 ? Db::name('addon_promo_code_log')
-                ->where('addon_promo_code_id', (int) $member['promo_code_id'])->where('order_id', $orderId)->find() : null;
+            $promoLog = self::redemption($member, $orderId);
             $extra = [
                 'order_amount' => Money::normalize($order['amount']),
                 'expected_final_amount' => Money::normalize($member['final_amount']),
@@ -706,7 +716,7 @@ final class GroupBuyService
         if (empty($member)) {
             return true;
         }
-        $refund = Money::normalize(Db::name('order')->where('id', $orderId)->value('refund_amount'));
+        $refund = Money::normalize(OrderModel::where('id', $orderId)->value('refund_amount'));
         Db::name('addon_community_group_buy_member')->where('id', (int) $member['id'])->update([
             'status' => Money::isPositive($refund) ? 'refunded' : (string) $member['status'], 'update_time' => time(),
         ]);
@@ -726,15 +736,16 @@ final class GroupBuyService
             if (empty($member) || (string) $member['status'] !== 'locked') {
                 return;
             }
-            $order = Db::name('order')->where('id', $orderId)->find();
+            $order = OrderModel::where('id', $orderId)->find();
             if (!empty($order) && (string) $order['status'] === 'Paid') {
                 return;
             }
             $promoId = (int) $member['promo_code_id'];
             if ($promoId > 0) {
-                Db::name('addon_promo_code_log')->where('addon_promo_code_id', $promoId)->where('order_id', $orderId)->delete();
-                $used = (int) Db::name('addon_promo_code_log')->where('addon_promo_code_id', $promoId)->count();
-                Db::name('addon_promo_code')->where('id', $promoId)->update([
+                PromoCodeLogModel::where('addon_promo_code_id', $promoId)
+                    ->where('order_id', $orderId)->where('client_id', (int) $member['client_id'])->delete();
+                $used = (int) PromoCodeLogModel::where('addon_promo_code_id', $promoId)->count();
+                PromoCodeModel::where('id', $promoId)->update([
                     'used' => $used, 'update_time' => time(),
                 ]);
             }
@@ -837,7 +848,9 @@ final class GroupBuyService
             $type = 'percent';
             $value = Money::max(Money::sub($targetReduction, $existingPerHundred), '0.00');
         }
-        $promoId = (int) Db::name('addon_promo_code')->insertGetId([
+        // The admin creation endpoint rejects a zero gap and logs an admin action.
+        // Issue through the official models in the existing group transaction.
+        $promo = PromoCodeModel::create([
             'code' => $code, 'type' => $type, 'value' => $value, 'status' => 1,
             'client_type' => 'all', 'client_level' => '', 'target_client_id' => $clientId,
             'start_time' => $startTime, 'end_time' => $endTime,
@@ -848,10 +861,10 @@ final class GroupBuyService
             'notes' => 'CommunityGroupBuy group#' . (int) $group['id'] . ' client#' . $clientId . ' mode=' . $mode,
             'delete_time' => 0, 'create_time' => $startTime, 'update_time' => $startTime,
         ]);
-        Db::name('addon_promo_code_product')->insert([
-            'addon_promo_code_id' => $promoId, 'product_id' => $productId,
+        PromoCodeProductModel::create([
+            'addon_promo_code_id' => $promo->id, 'product_id' => $productId,
         ]);
-        return $promoId;
+        return (int) $promo->id;
     }
 
     private static function prepareOrder($code, $hookParam)
@@ -916,7 +929,7 @@ final class GroupBuyService
                 $final = Money::min($current, $target);
                 $discount = Money::sub($current, $final);
             }
-            $promo = Db::name('addon_promo_code')->where('id', (int) $member['promo_code_id'])->lock(true)->find();
+            $promo = PromoCodeModel::where('delete_time', 0)->lock(true)->find((int) $member['promo_code_id']);
             if (empty($promo) || (int) $promo['status'] !== 1 || (int) $promo['used'] >= 1) {
                 throw new \DomainException('团购权益码不可用');
             }
@@ -924,7 +937,7 @@ final class GroupBuyService
             // Reprice normal coupons and bring legacy subsidy coupons onto the same contract.
             if (!$subsidy || $promo['type'] !== 'replace_price' || !(int) $promo['exclude_with_client_level']
                 || bccomp((string) $promo['value'], self::SUBSIDY_PRICE, 2) !== 0) {
-                Db::name('addon_promo_code')->where('id', (int) $promo['id'])->update([
+                $promo->save([
                     'type' => $subsidy ? 'replace_price' : 'fixed_amount',
                     'value' => $subsidy ? self::SUBSIDY_PRICE : $discount,
                     'exclude_with_client_level' => $subsidy ? 1 : 0, 'update_time' => time(),
@@ -1314,7 +1327,7 @@ final class GroupBuyService
 
     private static function memberByCode($code, $lock = false)
     {
-        $promoId = (int) Db::name('addon_promo_code')->where('code', (string) $code)->value('id');
+        $promoId = (int) PromoCodeModel::where('code', (string) $code)->value('id');
         if ($promoId <= 0) {
             return null;
         }
@@ -1338,8 +1351,7 @@ final class GroupBuyService
         if ((string) $group['mode'] !== 'legacy') {
             return (int) $group['product_id'];
         }
-        $productId = (int) Db::name('addon_promo_code_product')
-            ->where('addon_promo_code_id', (int) $promoId)->value('product_id');
+        $productId = (int) PromoCodeProductModel::where('addon_promo_code_id', (int) $promoId)->value('product_id');
         return $productId > 0 ? $productId : (int) $group['product_id'];
     }
 
@@ -1452,7 +1464,7 @@ final class GroupBuyService
                 $code .= $alphabet[random_int(0, 61)];
             }
         } while (!preg_match('/[0-9]/', $code)
-            || Db::name('addon_promo_code')->where('code', $code)->count() > 0);
+            || PromoCodeModel::where('code', $code)->count() > 0);
         return $code;
     }
 

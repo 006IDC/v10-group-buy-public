@@ -4,6 +4,8 @@ namespace think\facade {
     {
         public static $knownCode = '';
         public static $issued = [];
+        public static $enabled = true;
+        public static $relation;
         public static function name($table) { return new Query($table); }
         public static function transaction($work) { return $work(); }
     }
@@ -13,8 +15,6 @@ namespace think\facade {
         private $code = '';
         public function __construct($table) { $this->table = $table; }
         public function where($field, $value) { if ($field === 'code') $this->code = $value; return $this; }
-        public function insertGetId($data) { Db::$issued = $data; return 1; }
-        public function insert($data) { return true; }
         public function count() { return 0; }
         public function value($field) { return $this->table === 'addon_promo_code' && strcasecmp($this->code, Db::$knownCode) === 0 ? 1 : 0; }
         public function find() { if ($this->table === 'plugin') return ['status' => 1]; return $this->table === 'addon_community_group_buy_member' ? ['group_id' => 1, 'promo_code_id' => 1] : null; }
@@ -29,15 +29,20 @@ namespace {
         }
         return [['status' => 200, 'data' => ['discount' => '5.00']]];
     }
+    require __DIR__ . '/native_models.php';
     require dirname(__DIR__) . '/lib/Money.php';
     require dirname(__DIR__) . '/model/GroupBuyService.php';
     $class = new \ReflectionClass(\addon\community_group_buy\model\GroupBuyService::class);
     $issue = $class->getMethod('createNativePromoCode');
     if (PHP_VERSION_ID < 80100) $issue->setAccessible(true);
     foreach (['subsidy' => ['replace_price', '0.10', 1], 'normal' => ['percent', '5.00', 0]] as $mode => $expected) {
-        $issue->invoke(null, 'Gn1ABCdef', 7, $mode, ['id' => 1, 'price_rate_bps' => 9000,
+        $id = $issue->invoke(null, 'Gn1ABCdef', 7, $mode, ['id' => 1, 'price_rate_bps' => 9000,
             'subsidy_reference_price' => '100.00'], 11, time(), time() + 60);
         $coupon = \think\facade\Db::$issued;
+        if ($id !== 71 || $coupon['target_client_id'] !== 11
+            || \think\facade\Db::$relation !== ['addon_promo_code_id' => $id, 'product_id' => 7]) {
+            throw new \RuntimeException('团券必须按官方返回的 ID 绑定到目标商品和客户');
+        }
         if ([$coupon['type'], $coupon['value'], $coupon['exclude_with_client_level']] !== $expected) {
             throw new \RuntimeException('固定价团必须排除等级叠加，普通团只补齐差额');
         }
