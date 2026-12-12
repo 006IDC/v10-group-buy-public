@@ -88,8 +88,7 @@ class CommunityGroupBuy extends Plugin
     private function assertPromoCodeDependency()
     {
         GroupBuyService::assertPromoCodeEnabled();
-        $table = (new PromoCodeModel())->getTable();
-        if (!in_array('target_client_id', Db::connect()->getTableFields($table), true)) {
+        if (!in_array('target_client_id', PromoCodeModel::getTableFields(), true)) {
             throw new \RuntimeException('官方优惠码缺少 target_client_id 定向客户字段，请先修复官方优惠码插件');
         }
     }

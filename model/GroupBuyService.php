@@ -10,6 +10,7 @@ use app\admin\model\PluginModel;
 use app\common\model\OrderItemModel;
 use app\common\model\OrderModel;
 use app\common\model\ProductModel;
+use think\db\Raw;
 use think\facade\Db;
 
 final class GroupBuyService
@@ -850,8 +851,9 @@ final class GroupBuyService
         }
         // The admin creation endpoint rejects a zero gap and logs an admin action.
         // Issue through the official models in the existing group transaction.
+        // Bind DECIMAL as a string. PromoCodeModel marks value as float.
         $promo = PromoCodeModel::create([
-            'code' => $code, 'type' => $type, 'value' => $value, 'status' => 1,
+            'code' => $code, 'type' => $type, 'value' => new Raw('?', [$value]), 'status' => 1,
             'client_type' => 'all', 'client_level' => '', 'target_client_id' => $clientId,
             'start_time' => $startTime, 'end_time' => $endTime,
             'max_times' => 1, 'used' => 0, 'single_user_once' => 1,
@@ -939,7 +941,7 @@ final class GroupBuyService
                 || bccomp((string) $promo['value'], self::SUBSIDY_PRICE, 2) !== 0) {
                 $promo->save([
                     'type' => $subsidy ? 'replace_price' : 'fixed_amount',
-                    'value' => $subsidy ? self::SUBSIDY_PRICE : $discount,
+                    'value' => new Raw('?', [$subsidy ? self::SUBSIDY_PRICE : $discount]),
                     'exclude_with_client_level' => $subsidy ? 1 : 0, 'update_time' => time(),
                 ]);
             }

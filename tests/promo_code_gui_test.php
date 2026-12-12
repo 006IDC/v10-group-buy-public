@@ -43,7 +43,7 @@ namespace {
             || \think\facade\Db::$relation !== ['addon_promo_code_id' => $id, 'product_id' => 7]) {
             throw new \RuntimeException('团券必须按官方返回的 ID 绑定到目标商品和客户');
         }
-        if ([$coupon['type'], $coupon['value'], $coupon['exclude_with_client_level']] !== $expected) {
+        if ([$coupon['type'], $coupon['value']->amount, $coupon['exclude_with_client_level']] !== $expected) {
             throw new \RuntimeException('固定价团必须排除等级叠加，普通团只补齐差额');
         }
     }

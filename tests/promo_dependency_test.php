@@ -9,13 +9,6 @@ namespace think\facade {
     {
         public static $enabled = false;
         public static $hasTargetColumn = false;
-
-        public static function connect() { return new self(); }
-        public function getTableFields($table)
-        {
-            if ($table !== 'idcsmart_addon_promo_code') throw new \RuntimeException('检查了错误的表');
-            return self::$hasTargetColumn ? ['id', 'target_client_id'] : ['id'];
-        }
     }
 }
 
