@@ -16,7 +16,6 @@ final class GroupBuyService
 
     public static function dashboard()
     {
-        self::ensureRuntimeHookOrder();
         self::expireDueRows();
         $settings = self::settings();
         return [
@@ -65,14 +64,13 @@ final class GroupBuyService
         return [
             'installed' => !empty($plugin),
             'enabled' => !empty($plugin) && (int) $plugin['status'] === 1,
-            'version' => !empty($plugin) ? (string) $plugin['version'] : '',
+            'version' => !empty($plugin) ? (string) ($plugin['version'] ?? '') : '',
         ];
     }
 
     public static function assertPromoCodeEnabled()
     {
-        $plugin = Db::name('plugin')->where('module', 'addon')->where('name', 'PromoCode')->find();
-        if (empty($plugin) || (int) $plugin['status'] !== 1) {
+        if (!self::dependencyStatus()['enabled']) {
             throw new \DomainException('请先安装并启用 V10 官方“优惠码插件(基础版)”');
         }
     }
@@ -122,7 +120,6 @@ final class GroupBuyService
 
     public static function saveSettings($param)
     {
-        self::ensureRuntimeHookOrder();
         try {
             $data = self::validateSettings((array) $param);
             $result = Db::transaction(function () use ($data) {
@@ -339,7 +336,6 @@ final class GroupBuyService
 
     public static function overview()
     {
-        self::ensureRuntimeHookOrder();
         self::expireDueRows();
         $clientId = self::clientId();
         $settings = self::settings();
@@ -390,7 +386,6 @@ final class GroupBuyService
 
     public static function createGroup($productId, $targetSize, $mode, $requestId = '')
     {
-        self::ensureRuntimeHookOrder();
         $clientId = self::clientId();
         if ($clientId <= 0) {
             return ['status' => 401, 'msg' => '请先登录'];
@@ -430,8 +425,8 @@ final class GroupBuyService
                 $now = time();
                 $rate = $mode === 'subsidy' ? 0 : self::DEFAULT_RATES[$targetSize];
                 $reference = $mode === 'subsidy' ? Money::normalize($product['price']) : '0.00';
-                if ($mode === 'subsidy' && !Money::isPositive($reference)) {
-                    throw new \DomainException('0.1元基础款必须有大于0的固定基础售价');
+                if ($mode === 'subsidy' && bccomp($reference, self::SUBSIDY_PRICE, 2) < 0) {
+                    throw new \DomainException('基础售价低于0.1元，不能发起0.1元团');
                 }
                 $unitLoss = $mode === 'subsidy' ? self::unitLoss($reference) : '0.00';
                 $reserve = $mode === 'subsidy' ? Money::normalize(bcmul($unitLoss, '10', 2)) : '0.00';
@@ -469,7 +464,6 @@ final class GroupBuyService
 
     public static function joinGroup($groupId)
     {
-        self::ensureRuntimeHookOrder();
         $clientId = self::clientId();
         if ($clientId <= 0) {
             return ['status' => 401, 'msg' => '请先登录'];
@@ -544,7 +538,15 @@ final class GroupBuyService
             if (count($codes) !== 1) {
                 return ['status' => 400, 'msg' => '一个订单只能使用一个团购权益码'];
             }
+            self::assertPromoCodeEnabled();
             self::prepareOrder($codes[0], $param);
+            // Append to this request after the native listeners already registered by V10.
+            // Their ordering is an administrator setting, not a runtime write for this plugin.
+            static $listening = false;
+            if (!$listening) {
+                add_hook('after_order_create', [self::class, 'verifySettlement']);
+                $listening = true;
+            }
             return true;
         } catch (\Throwable $e) {
             return ['status' => 400, 'msg' => self::publicExceptionMessage($e, '团购权益校验失败，请稍后重试')];
@@ -589,50 +591,75 @@ final class GroupBuyService
             $mode = self::effectiveMode($group, $code);
             $productId = self::effectiveProductId($group, (int) $member['promo_code_id']);
             $items = Db::name('order_item')->where('order_id', $orderId)
-                ->where('type', 'host')->where('product_id', $productId)->select()->toArray();
-            if (count($items) !== 1) {
+                ->where('type', 'host')->select()->toArray();
+            if (count($items) !== 1 || (int) $items[0]['product_id'] !== $productId) {
                 throw new \RuntimeException('团购订单必须且只能包含一件对应商品');
             }
-            $item = $items[0];
+            // Never substitute a calculated target for an actual native redemption.
             $desired = Money::normalize($member['final_amount']);
-            if ((string) $member['status'] !== 'prepared') {
-                $desired = $mode === 'subsidy' ? self::SUBSIDY_PRICE
-                    : Money::mulBps($item['amount'], (int) $group['price_rate_bps']);
+            if ($member['status'] !== 'prepared') {
+                self::requireRedemption($member, $orderId);
+                $desired = Money::normalize($order['amount']);
             }
-            $currentOrderAmount = Money::normalize($order['amount']);
-            $reconciliation = Money::sub($desired, $currentOrderAmount);
-            if (bccomp($reconciliation, '0.00', 2) !== 0
-                && Db::name('order_item')->where('order_id', $orderId)
-                    ->where('type', 'addon_community_group_buy')->where('rel_id', (int) $member['id'])->count() === 0) {
-                Db::name('order_item')->insert([
-                    'order_id' => $orderId, 'client_id' => (int) $member['client_id'],
-                    'host_id' => (int) $item['host_id'], 'product_id' => $productId,
-                    'type' => 'addon_community_group_buy', 'rel_id' => (int) $member['id'],
-                    'amount' => $reconciliation, 'description' => '团购目标价对账（只调整首付）',
-                    'notes' => '', 'create_time' => time(),
-                ]);
-            }
-            Db::name('order')->where('id', $orderId)->update([
-                'amount' => $desired, 'amount_unpaid' => $desired,
-                'status' => Money::isPositive($desired) ? 'Unpaid' : 'Paid',
-                'pay_time' => Money::isPositive($desired) ? 0 : time(), 'update_time' => time(),
-            ]);
-            Db::name('host')->where('id', (int) $item['host_id'])->update([
-                'first_payment_amount' => $desired,
-                // renew_amount/base_renew_amount 故意不写，保持 V10 原生续费价。
-                'update_time' => time(),
-            ]);
             Db::name('addon_community_group_buy_member')->where('id', (int) $member['id'])->update([
                 'status' => 'locked', 'order_id' => $orderId, 'final_amount' => $desired, 'update_time' => time(),
             ]);
             self::audit('entitlement_locked', (int) $group['id'], (int) $member['id'],
                 (int) $member['client_id'], $orderId, 'client', (int) $member['client_id'], [
                     'mode' => $mode, 'code_hint' => substr($code, -6),
-                    'before_reconciliation' => $currentOrderAmount, 'reconciliation' => $reconciliation,
                     'final_amount' => $desired,
                 ]);
         });
         return true;
+    }
+
+    private static function requireRedemption($member, $orderId)
+    {
+        $log = Db::name('addon_promo_code_log')->where('addon_promo_code_id', (int) $member['promo_code_id'])
+            ->where('order_id', $orderId)->where('client_id', (int) $member['client_id'])->find();
+        if (!$log) {
+            throw new \RuntimeException('团购权益未核销，订单已取消，请核对优惠码后重试');
+        }
+        return $log;
+    }
+
+    public static function verifySettlement($event)
+    {
+        $orderId = (int) ($event['id'] ?? 0);
+        if ($orderId <= 0) {
+            return;
+        }
+        $codes = [];
+        self::collectGroupCodes($event['customfield'] ?? [], $codes);
+        if (!$codes) {
+            return;
+        }
+        $member = Db::name('addon_community_group_buy_member')->where('order_id', $orderId)->find();
+        if (!$member) {
+            if (self::issuedGroupCodes($codes)) {
+                throw new \RuntimeException('团购订单未关联权益，请重新下单');
+            }
+            return;
+        }
+        $log = self::requireRedemption($member, $orderId);
+        $amount = Db::name('order')->where('id', $orderId)->value('amount');
+        $total = Db::name('order_item')->where('order_id', $orderId)->sum('amount');
+        if (!is_numeric($amount) || bccomp((string) $amount, $member['final_amount'], 2) !== 0
+            || bccomp((string) $amount, (string) $total, 2) !== 0) {
+            throw new \RuntimeException('团购结算与实际订单金额不一致，请重新核价');
+        }
+        // Native manual grade adjustments affect the order, not the host's first payment.
+        // Only mirror a verified single-host total. Never set payment status or renewal prices.
+        $host = \app\common\model\HostModel::where('order_id', $orderId)
+            ->where('client_id', $member['client_id'])->where('product_id', $log['product_id'])
+            ->where('is_sub', 0)->find((int) $log['host_id']);
+        if (!$host) {
+            throw new \RuntimeException('团购权益无法关联订单产品');
+        }
+        if (bccomp((string) $host['first_payment_amount'], (string) $amount, 2) !== 0
+            && !$host->save(['first_payment_amount' => $amount])) {
+            throw new \RuntimeException('团购首付同步失败，请重新下单');
+        }
     }
 
     public static function orderPaid($orderId)
@@ -672,6 +699,9 @@ final class GroupBuyService
     public static function afterOrderRefund($orderId)
     {
         $orderId = (int) $orderId;
+        if ($orderId <= 0) {
+            return true;
+        }
         $member = Db::name('addon_community_group_buy_member')->where('order_id', $orderId)->find();
         if (empty($member)) {
             return true;
@@ -798,9 +828,9 @@ final class GroupBuyService
     private static function createNativePromoCode($code, $productId, $mode, $group, $clientId, $startTime, $endTime)
     {
         if ($mode === 'subsidy') {
-            $existingDiscount = self::clientDiscount($clientId, $productId, $group['subsidy_reference_price']);
+            // A fixed first payment must not depend on the grade of the person completing the group.
             $type = 'replace_price';
-            $value = Money::add(self::SUBSIDY_PRICE, $existingDiscount);
+            $value = self::SUBSIDY_PRICE;
         } else {
             $existingPerHundred = self::clientDiscount($clientId, $productId, '100.00');
             $targetReduction = bcdiv((string) (10000 - (int) $group['price_rate_bps']), '100', 2);
@@ -812,6 +842,7 @@ final class GroupBuyService
             'client_type' => 'all', 'client_level' => '', 'target_client_id' => $clientId,
             'start_time' => $startTime, 'end_time' => $endTime,
             'max_times' => 1, 'used' => 0, 'single_user_once' => 1,
+            'exclude_with_client_level' => $mode === 'subsidy' ? 1 : 0,
             'upgrade' => 0, 'host_upgrade' => 0, 'renew' => 0, 'loop' => 0,
             'cycle_limit' => 0, 'cycle' => '',
             'notes' => 'CommunityGroupBuy group#' . (int) $group['id'] . ' client#' . $clientId . ' mode=' . $mode,
@@ -873,18 +904,32 @@ final class GroupBuyService
             if ($mode === 'subsidy' && bccomp($original, Money::normalize($group['subsidy_reference_price']), 2) > 0) {
                 throw new \DomainException('0.1元权益只支持白名单商品的基础配置，请取消高配选项');
             }
-            $target = $mode === 'subsidy' ? self::SUBSIDY_PRICE
-                : Money::mulBps($original, (int) $group['price_rate_bps']);
-            // 0.1元团的口径是每人精确首付0.1元；普通团则保留客户已有的更低价。
-            $final = $mode === 'subsidy' ? self::SUBSIDY_PRICE : Money::min($current, $target);
-            $discount = Money::max(Money::sub($current, $final), '0.00');
+            $subsidy = $mode === 'subsidy';
+            if ($subsidy && bccomp($original, self::SUBSIDY_PRICE, 2) < 0) {
+                throw new \DomainException('商品价格低于0.1元，无法使用固定价权益');
+            }
+            if ($subsidy) {
+                $final = self::SUBSIDY_PRICE;
+                $discount = Money::sub($original, $final);
+            } else {
+                $target = Money::mulBps($original, (int) $group['price_rate_bps']);
+                $final = Money::min($current, $target);
+                $discount = Money::sub($current, $final);
+            }
             $promo = Db::name('addon_promo_code')->where('id', (int) $member['promo_code_id'])->lock(true)->find();
             if (empty($promo) || (int) $promo['status'] !== 1 || (int) $promo['used'] >= 1) {
                 throw new \DomainException('团购权益码不可用');
             }
-            Db::name('addon_promo_code')->where('id', (int) $promo['id'])->update([
-                'type' => 'fixed_amount', 'value' => $discount, 'update_time' => time(),
-            ]);
+            // Respect the native exclusive replacement from issuance through settlement.
+            // Reprice normal coupons and bring legacy subsidy coupons onto the same contract.
+            if (!$subsidy || $promo['type'] !== 'replace_price' || !(int) $promo['exclude_with_client_level']
+                || bccomp((string) $promo['value'], self::SUBSIDY_PRICE, 2) !== 0) {
+                Db::name('addon_promo_code')->where('id', (int) $promo['id'])->update([
+                    'type' => $subsidy ? 'replace_price' : 'fixed_amount',
+                    'value' => $subsidy ? self::SUBSIDY_PRICE : $discount,
+                    'exclude_with_client_level' => $subsidy ? 1 : 0, 'update_time' => time(),
+                ]);
+            }
             Db::name('addon_community_group_buy_member')->where('id', (int) $member['id'])->update([
                 'status' => 'prepared', 'final_amount' => $final, 'prepare_time' => time(), 'update_time' => time(),
             ]);
@@ -903,8 +948,8 @@ final class GroupBuyService
         }
         foreach ($subsidyIds as $id) {
             $product = self::assertProduct($id, '0.1元基础款白名单商品');
-            if (!Money::isPositive($product['price'])) {
-                throw new \DomainException('0.1元基础款商品 #' . $id . ' 必须设置大于0的基础售价');
+            if (bccomp(Money::normalize($product['price']), self::SUBSIDY_PRICE, 2) < 0) {
+                throw new \DomainException('0.1元基础款商品 #' . $id . ' 的基础售价不能低于0.1元');
             }
         }
         $enabled = !empty($param['subsidy_enabled']) ? 1 : 0;
@@ -1227,38 +1272,31 @@ final class GroupBuyService
     private static function codesFromOrderContext($param)
     {
         $codes = [];
-        if (!empty($param['param']['customfield'])) {
-            self::collectGroupCodes($param['param']['customfield'], $codes);
+        self::collectGroupCodes($param['param']['customfield'] ?? [], $codes);
+        foreach ($param['cart'] ?? [] as $row) {
+            // CartModel forwards the stored row to host_customfield. Quote options
+            // and the request's top-level coupon are not the redeemed line code.
+            self::collectGroupCodes($row['customfield'] ?? [], $codes);
         }
-        if (!empty($param['cart'])) {
-            self::collectGroupCodes($param['cart'], $codes);
-        }
-        try {
-            self::collectGroupCodes(request()->param('customfield', []), $codes);
-        } catch (\Throwable $e) {
-        }
-        return array_values(array_unique($codes));
+        return $codes;
     }
 
-    private static function collectGroupCodes($value, &$codes)
+    private static function collectGroupCodes($fields, &$codes)
     {
-        if (is_array($value)) {
-            foreach ($value as $item) {
-                self::collectGroupCodes($item, $codes);
+        $rows = $fields['host_customfield'] ?? [];
+        if (!is_array($rows) || !$rows) {
+            $rows = [['customfield' => $fields]];
+        }
+        foreach ($rows as $row) {
+            $value = $row['customfield']['promo_code'] ?? '';
+            if (!is_string($value)) {
+                continue;
             }
-            return;
-        }
-        if (!is_scalar($value)) {
-            return;
-        }
-        $candidate = trim((string) $value);
-        if (preg_match('/^G[ns][A-Za-z0-9]{7}$/Di', $candidate) && preg_match('/[0-9]/', $candidate)) {
-            $codes[] = $candidate;
-            return;
-        }
-        $legacy = strtoupper($candidate);
-        if (preg_match('/^GB[NS]-[A-F0-9]{32}$/D', $legacy)) {
-            $codes[] = $legacy;
+            $code = trim($value);
+            if ((preg_match('/^G[ns][A-Za-z0-9]{7}$/Di', $code) && preg_match('/[0-9]/', $code))
+                || preg_match('/^GB[NS]-[A-F0-9]{32}$/Di', $code)) {
+                $codes[] = $code;
+            }
         }
     }
 
@@ -1310,6 +1348,7 @@ final class GroupBuyService
         $discount = '0.00';
         try {
             $results = hook('client_discount_by_amount', [
+                'scene' => 'host',
                 'client_id' => (int) $clientId, 'product_id' => (int) $productId, 'amount' => Money::normalize($amount),
             ]);
             foreach ((array) $results as $result) {
@@ -1467,18 +1506,6 @@ final class GroupBuyService
     private static function adminId()
     {
         return function_exists('get_admin_id') ? (int) get_admin_id() : 0;
-    }
-
-    private static function ensureRuntimeHookOrder()
-    {
-        try {
-            $order = Db::name('plugin')->where('module', 'addon')->where('name', 'CommunityGroupBuy')->value('hook_order');
-            if ((int) $order !== 1000) {
-                Db::name('plugin')->where('module', 'addon')->where('name', 'CommunityGroupBuy')
-                    ->update(['hook_order' => 1000, 'update_time' => time()]);
-            }
-        } catch (\Throwable $e) {
-        }
     }
 
     private static function audit($event, $groupId = 0, $memberId = 0, $clientId = 0, $orderId = 0,

@@ -40,7 +40,7 @@ foreach (['install', 'upgrade', 'uninstall', 'beforeOrderCreate', 'afterOrderCre
     containsContract($entry, 'public function ' . $method . '(', 'V10 生命周期/Hook');
 }
 containsContract($entry, "'name' => 'CommunityGroupBuy'", '稳定插件标识');
-containsContract($entry, "'version' => '1.0.2'", '插件版本');
+containsContract($entry, "'version' => '1.0.3'", '插件版本');
 containsContract($entry, "'author' => '006IDC'", '唯一作者');
 containsContract($entry, 'GroupBuyService::assertPromoCodeEnabled()', '安装升级先核官方优惠码启用');
 containsContract($entry, "[\$table, 'target_client_id']", '安装升级核定向客户字段');
@@ -87,6 +87,9 @@ containsContract($service, "'target_client_id' => \$clientId", '原生优惠码�
 containsContract($service, "'renew' => 0, 'loop' => 0", '续费与循环优惠禁用');
 containsContract($service, "'status' => 'prepared'", '下单并发准备');
 containsContract($service, '->lock(true)', '并发行锁');
+excludesContract($entry . $service, 'hook_order', '拼团不得改写宿主插件排序');
+excludesContract($service, "'type' => 'addon_community_group_buy'", '拼团不得重复制单调价');
+excludesContract($service, "'pay_time' =>", '付款时间归宿主处理');
 containsContract($service, "'request_key'", '发团幂等唯一键');
 containsContract($service, '(string) $order[\'type\'] !== \'new\'', '仅新购');
 containsContract($service, 'unset($config[\'promo_code\'])', '原价重算排除权益码');

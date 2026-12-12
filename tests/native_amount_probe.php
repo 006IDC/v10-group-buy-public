@@ -123,8 +123,8 @@ try {
     }
     $hooks = rows($db, 'SELECT name,hook_order FROM ' . table('plugin')
         . " WHERE module='addon' AND name IN ('PromoCode','CommunityGroupBuy') ORDER BY hook_order,id", []);
-    check(count($hooks) === 2 && $hooks[0]['name'] === 'PromoCode'
-        && $hooks[1]['name'] === 'CommunityGroupBuy', '原生优惠码与拼团 Hook 顺序不符');
+    check(count($hooks) === 2 && count(array_unique(array_column($hooks, 'name'))) === 2, '优惠码或拼团未登记');
+    check(!in_array('addon_community_group_buy', array_column($items, 'type'), true), '拼团不得重复生成调价项');
     echo json_encode(['status' => 'OK', 'case' => $case, 'group_id' => $groupId,
         'member_id' => $memberId, 'order_id' => $orderId, 'amount' => $expected,
         'order_status' => $order['status'], 'member_status' => $member['status'],
