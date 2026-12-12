@@ -16,3 +16,9 @@
 - `10人团0.1元` 是明确的获客补贴模式，并非财务保本方案；上线前必须设置白名单、预算和每用户终身次数。
 - 插件不保存明文权益码副本、不保存支付凭据，也不在服务端保存宣传图。
 - 卸载默认保留团购与订单归因数据。删除这些数据前应按经营主体的数据保留政策另行处理。
+
+## 提交与发布前检查
+
+推送分支、提交 PR 和发布版本时，GitHub Actions 用 Gitleaks 检查当前提交可达的代码历史、提交说明及工作目录。验包时检查 ZIP 内容和文档，发布时在签名与上传前再检查最终附件。命中规则或扫描失败会中止相应检查。公开日志不输出命中值。
+
+推送到公开分支后才运行的检查无法撤回已经公开的数据。请在本机使用 Gitleaks 8.30.1，提交前运行 `gitleaks git --pre-commit --staged --config .github/privacy.toml --redact=100 --ignore-gitleaks-allow`，完整克隆中可运行 `bash .github/privacy.sh source`，打包后运行 `bash .github/privacy.sh package`。请使用虚构测试数据和 example.invalid 邮箱。已公开的真实凭据应立即撤销或轮换。
