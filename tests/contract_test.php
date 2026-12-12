@@ -40,7 +40,8 @@ foreach (['install', 'upgrade', 'uninstall', 'beforeOrderCreate', 'afterOrderCre
     containsContract($entry, 'public function ' . $method . '(', 'V10 生命周期/Hook');
 }
 containsContract($entry, "'name' => 'CommunityGroupBuy'", '稳定插件标识');
-containsContract($entry, "'version' => '1.0.6'", '插件版本');
+$releaseVersion = substr(json_decode(file_get_contents(__DIR__ . '/../docs/RELEASE-ASSETS.json'), true)['version'], 1);
+containsContract($entry, "'version' => '{$releaseVersion}'", '插件版本');
 containsContract($entry, "'author' => '006IDC'", '唯一作者');
 containsContract($entry, 'GroupBuyService::assertPromoCodeEnabled()', '安装升级先核官方优惠码启用');
 containsContract($entry, "in_array('target_client_id', PromoCodeModel::getTableFields(), true)", '安装升级核定向客户字段');

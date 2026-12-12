@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:
@@ -20,15 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.3', '8.3']
+        php: ['7.3', '7.4', '8.3']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           path: community_group_buy
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
-          extensions: bcmath, mbstring, zip
+          extensions: bcmath, mbstring, pdo_sqlite, zip
           coverage: none
       - name: PHP syntax
         run: find . -type f -name '*.php' -not -path './dist/*' -print0 | xargs -0 -n1 php -l
@@ -39,9 +42,12 @@ jobs:
           php tests/promo_dependency_test.php
           php tests/promo_code_gui_test.php
           php tests/release_order_test.php
+          php tests/group_pagination_test.php
+          php tests/historical_readonly_test.php
           php tools/repository_audit.php
       - name: JavaScript syntax
         run: |
+          node --test tests/product-search.test.cjs
           node --check public/group-buy-admin.js
           node --check public/group-buy-client.js
       - name: Template parity
@@ -49,4 +55,6 @@ jobs:
           cmp template/clientarea/index.html template/clientarea/pc/default/index.html
           cmp template/clientarea/index.html template/clientarea/mobile/default/index.html
       - name: Build and verify V10 package
-        run: php tools/build_release.php "$RUNNER_TEMP/community_group_buy.zip"
+        run: php tools/build_release.php
+      - name: Verify V10 release metadata and archive
+        run: python3 .github/check_package.py
