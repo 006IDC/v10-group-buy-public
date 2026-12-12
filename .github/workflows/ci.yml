@@ -57,4 +57,4 @@ jobs:
       - name: Build and verify V10 package
         run: php tools/build_release.php
       - name: Verify V10 release metadata and archive
-        run: python3 .github/check_package.py
+        run: python3 tools/check_package.py
