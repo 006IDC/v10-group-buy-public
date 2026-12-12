@@ -34,7 +34,7 @@ foreach ($files as $relative) {
     if (!is_file($path) || is_link($path)) {
         releaseFail('运行时文件缺失或为符号链接：' . $relative);
     }
-    $expected[$slug . '/' . $relative] = hash_file('sha256', $path);
+    $expected['addon/' . $slug . '/' . $relative] = hash_file('sha256', $path);
 }
 ksort($expected, SORT_STRING);
 
@@ -44,7 +44,7 @@ if ($zip->open($output, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
 }
 try {
     foreach ($files as $relative) {
-        if (!$zip->addFile($root . '/' . $relative, $slug . '/' . $relative)) {
+        if (!$zip->addFile($root . '/' . $relative, 'addon/' . $slug . '/' . $relative)) {
             releaseFail('无法写入：' . $relative);
         }
     }
@@ -63,7 +63,7 @@ try {
         if ($name === '' || substr($name, -1) === '/') {
             continue;
         }
-        if (strpos($name, $slug . '/') !== 0 || strpos($name, '../') !== false) {
+        if (strpos($name, 'addon/' . $slug . '/') !== 0 || strpos($name, '../') !== false) {
             releaseFail('发布包路径越界：' . $name);
         }
         $actual[$name] = hash('sha256', (string) $zip->getFromIndex($i));
