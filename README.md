@@ -1,10 +1,12 @@
 # V10 商品拼团插件（开源版）
 
-**[下载安装包 community_group_buy_1.0.5_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.5/community_group_buy_1.0.5_v10_import.zip)** · [v1.0.5 正式版](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.5) · [安装说明](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [版本说明](docs/RELEASE-1.0.5.md)
+**[下载安装包 community_group_buy_1.0.6_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.6/community_group_buy_1.0.6_v10_import.zip)** · [v1.0.6 正式版](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.6) · [安装说明](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [版本说明](docs/RELEASE-1.0.6.md)
 
 将安装 ZIP 的内容解压到 V10 根目录下的 `public/plugins/`，保留包内的 `addon/` 目录。进入后台「应用列表」安装并确认已启用。请跳过 GitHub 自动生成的 Source code。
 
 入口文件应为 `public/plugins/addon/community_group_buy/CommunityGroupBuy.php`。先启用官方优惠码基础版 PromoCode 4.2.3。
+
+后台列表按实际总数分页，团广场和我的权益支持加载更多。过期结算交给 V10 的 minute_cron，参团时仍校验期限。升级后检查会员端权益查询权限。
 
 支持指定10.7.5原包；官方默认 PC 主题同时提供响应式手机 H5。具体已验业务见兼容范围，10.4.6、独立 mobile 与第三方主题未验。同公开旧版走原生本地升级，不用卸载重装代替。
 
@@ -26,7 +28,7 @@
 
 适用于 V10 10.7.5 和官方 PromoCode 4.2.3，需要 BCMath 和 Mbstring。1.0.4 复用官方优惠码与订单模型，已发券保持有效，无需新增表或迁移券码。
 
-1. 从 [v1.0.5 Release](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.5) 下载安装ZIP并核对摘要。解压到 `public/plugins/` 后在后台「应用列表」安装并启用。
+1. 从 [v1.0.6 Release](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.6) 下载安装ZIP并核对摘要。解压到 `public/plugins/` 后在后台「应用列表」安装并启用。
 2. 保持 `CommunityGroupBuy / community_group_buy` 身份；升级前备份数据库与插件目录，不用卸载重装代替常规升级。详细步骤见[部署说明](DEPLOYMENT.md)和[使用文档](docs/repository-guide.md)。
 
 > 其他 V10 10.x 小版本上线前须隔离回归。0.1 元模式是预算补贴，默认关闭，不是保本承诺。
@@ -45,7 +47,7 @@ cd community_group_buy
 
 ## 版本与兼容性
 
-安装、原生升级和订单验证记录见[本版说明](docs/RELEASE-1.0.4.md)。
+本版的安装与升级见[版本说明](docs/RELEASE-1.0.6.md)。此前的订单验证见[1.0.4 记录](docs/RELEASE-1.0.4.md)。
 
 ## 许可证与维护
 
