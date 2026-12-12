@@ -33,6 +33,13 @@ V10 数据库前缀由当前实例配置决定。下文省略常见的系统前�
 | `system_log` | 业务与异常审计 | 不建独立审计表 |
 | `plugin` | 当前插件 ID、版本和配置 | 分享链接不固化数字 ID |
 
+## 官方优惠码的复用范围
+
+- 启用检查调用 V10 的 `PluginModel::checkPlugin`。安装和升级通过 `PromoCodeModel::getTableFields` 确认定向客户字段。
+- 成团时在现有事务中用 `PromoCodeModel` 和 `PromoCodeProductModel` 保存券和商品关系。官方后台的 `createPromoCode` 会记录管理员操作并拒绝零折扣。已有更低会员价时，普通团需要保留零差额并正常核销。
+- V10 官方优惠码插件执行核销。拼团通过 `PromoCodeLogModel` 按券、订单、客户核对，取消时只释放对应记录并核对剩余次数。订单和子项使用原生模型读取。
+- 会员列表和历史补贴次数统计保留只读联表，批量读取券码和历史商品。模型仍需配套的字段语义。
+
 ## 安装、升级与卸载
 
 - `install()` 使用 `CREATE TABLE IF NOT EXISTS`，不会先删除现有表。

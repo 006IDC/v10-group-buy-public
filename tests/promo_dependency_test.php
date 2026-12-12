@@ -9,30 +9,6 @@ namespace think\facade {
     {
         public static $enabled = false;
         public static $hasTargetColumn = false;
-
-        public static function name($table)
-        {
-            return new PromoDependencyQuery($table);
-        }
-
-        public static function query($sql, $params = [])
-        {
-            if (strpos($sql, 'information_schema.COLUMNS') === false
-                || ($params[0] ?? '') !== 'idcsmart_addon_promo_code'
-                || ($params[1] ?? '') !== 'target_client_id') {
-                throw new \RuntimeException('意外的前置依赖查询');
-            }
-            return [['n' => self::$hasTargetColumn ? 1 : 0]];
-        }
-    }
-
-    class PromoDependencyQuery
-    {
-        private $table;
-        public function __construct($table) { $this->table = $table; }
-        public function where($column, $value) { return $this; }
-        public function find() { return $this->table === 'plugin' && Db::$enabled ? ['status' => 1] : null; }
-        public function getTable() { return 'idcsmart_' . $this->table; }
     }
 }
 
@@ -41,6 +17,7 @@ namespace {
     use addon\community_group_buy\model\GroupBuyService;
     use think\facade\Db;
 
+    require __DIR__ . '/native_models.php';
     require dirname(__DIR__) . '/CommunityGroupBuy.php';
     require dirname(__DIR__) . '/model/GroupBuyService.php';
 

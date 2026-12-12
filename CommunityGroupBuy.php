@@ -3,6 +3,7 @@
 namespace addon\community_group_buy;
 
 use addon\community_group_buy\model\GroupBuyService;
+use addon\promo_code\model\PromoCodeModel;
 use app\common\lib\Plugin;
 use think\facade\Db;
 
@@ -18,7 +19,7 @@ class CommunityGroupBuy extends Plugin
         'title' => '商品拼团',
         'description' => '用户自助选商品发起3人、5人、10人团，支持白名单内10人全0.1元基础款，只优惠首次开通。',
         'author' => '006IDC',
-        'version' => '1.0.3',
+        'version' => '1.0.4',
     ];
 
     public function install()
@@ -87,11 +88,7 @@ class CommunityGroupBuy extends Plugin
     private function assertPromoCodeDependency()
     {
         GroupBuyService::assertPromoCodeEnabled();
-        $table = Db::name('addon_promo_code')->getTable();
-        $columns = Db::query('SELECT COUNT(*) AS n FROM information_schema.COLUMNS '
-            . 'WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?',
-            [$table, 'target_client_id']);
-        if (empty($columns) || (int) ($columns[0]['n'] ?? 0) !== 1) {
+        if (!in_array('target_client_id', PromoCodeModel::getTableFields(), true)) {
             throw new \RuntimeException('官方优惠码缺少 target_client_id 定向客户字段，请先修复官方优惠码插件');
         }
     }

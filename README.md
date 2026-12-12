@@ -1,8 +1,8 @@
 # V10 商品拼团插件（开源版）
 
-**当前版本：** [1.0.3](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.3)。[首次使用](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [验收](docs/RELEASE-1.0.3.md)。
+**当前版本：** [1.0.4](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.4)。[首次使用](docs/INSTALLATION.md) · [兼容范围](docs/COMPATIBILITY.md) · [验收](docs/RELEASE-1.0.4.md)。
 
-**[下载安装包 community_group_buy_1.0.3_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.3/community_group_buy_1.0.3_v10_import.zip)**　[本版改动与验证](docs/RELEASE-1.0.3.md)
+**[下载安装包 community_group_buy_1.0.4_v10_import.zip](https://github.com/006IDC/v10-group-buy-public/releases/download/v1.0.4/community_group_buy_1.0.4_v10_import.zip)**　[本版改动与验证](docs/RELEASE-1.0.4.md)
 
 请下载上方 ZIP，跳过 GitHub 自动生成的 Source code。解压后的插件目录为 `public/plugins/addon/community_group_buy/`。先启用官方 PromoCode 4.2.3。普通团取现有优惠价与团价中的较低值，0.10 元团使用独享固定价。
 
@@ -24,9 +24,9 @@
 
 ## 安装与升级
 
-1.0.3 的目标基线为指定10.7.5；PHP7.4.34、BCMath/Mbstring，官方PromoCode4.2.3。最终同包原生验收已完成，10.4.6未验。
+适用于 V10 10.7.5 和官方 PromoCode 4.2.3，需要 BCMath 和 Mbstring。1.0.4 复用官方优惠码与订单模型，已发券保持有效，无需新增表或迁移券码。
 
-1. 从 [v1.0.3 Release](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.3) 下载安装ZIP并核对摘要。通过 V10 Addon 管理导入安装包、安装并启用。
+1. 从 [v1.0.4 Release](https://github.com/006IDC/v10-group-buy-public/releases/tag/v1.0.4) 下载安装ZIP并核对摘要。通过 V10 Addon 管理导入安装包、安装并启用。
 2. 保持 `CommunityGroupBuy / community_group_buy` 身份；升级前备份数据库与插件目录，不用卸载重装代替常规升级。详细步骤见[部署说明](DEPLOYMENT.md)和[使用文档](docs/repository-guide.md)。
 
 > 其他 V10 10.x 小版本上线前须隔离回归。0.1 元模式是预算补贴，默认关闭，不是保本承诺。
@@ -45,7 +45,7 @@ cd community_group_buy
 
 ## 版本与兼容性
 
-2026-10-22 维护了 GitHub Actions 依赖，仅更新工作流与说明，保留当前公开发行版本。完整变化见[更新记录](CHANGELOG.md)，部署与兼容性以对应版本文档为准。
+安装、原生升级和订单验证记录见[本版说明](docs/RELEASE-1.0.4.md)。
 
 ## 许可证与维护
 

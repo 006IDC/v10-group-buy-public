@@ -36,6 +36,9 @@ jobs:
         run: |
           php tests/money_test.php
           php tests/contract_test.php
+          php tests/promo_dependency_test.php
+          php tests/promo_code_gui_test.php
+          php tests/release_order_test.php
           php tools/repository_audit.php
       - name: JavaScript syntax
         run: |

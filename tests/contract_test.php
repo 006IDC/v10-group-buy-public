@@ -40,10 +40,10 @@ foreach (['install', 'upgrade', 'uninstall', 'beforeOrderCreate', 'afterOrderCre
     containsContract($entry, 'public function ' . $method . '(', 'V10 生命周期/Hook');
 }
 containsContract($entry, "'name' => 'CommunityGroupBuy'", '稳定插件标识');
-containsContract($entry, "'version' => '1.0.3'", '插件版本');
+containsContract($entry, "'version' => '1.0.4'", '插件版本');
 containsContract($entry, "'author' => '006IDC'", '唯一作者');
 containsContract($entry, 'GroupBuyService::assertPromoCodeEnabled()', '安装升级先核官方优惠码启用');
-containsContract($entry, "[\$table, 'target_client_id']", '安装升级核定向客户字段');
+containsContract($entry, "in_array('target_client_id', PromoCodeModel::getTableFields(), true)", '安装升级核定向客户字段');
 containsContract($service, "where('name', 'PromoCode')", '官方优惠码启用状态来源');
 if (substr_count($service, 'self::assertPromoCodeEnabled();') < 2) {
     failContract('开团和参团发券前须复核官方优惠码启用');
