@@ -20,6 +20,48 @@ function element(tag = 'div') {
   return item;
 }
 
+test('管理员能翻到第 501 条拼团记录', async () => {
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, element());
+    return nodes.get(id);
+  };
+  const requestedPages = [];
+  const fetch = async url => {
+    let data;
+    if (url.includes('/groups?page=')) {
+      const page = Number(new URL(url, 'http://localhost').searchParams.get('page'));
+      requestedPages.push(page);
+      const first = 501 - (page - 1) * 50;
+      data = { count: 501, page, limit: 50, list: Array.from({ length: Math.min(50, first) }, (_, i) => ({
+        group_no: 'GB-' + (first - i), product_id: 1, product_name: '基础款', mode_label: '普通团',
+        joined_count: 1, target_size: 3, status: 'gathering', reserved_loss: '0.00', expire_time: 2000000000,
+      })) };
+    } else if (url.endsWith('/settings')) data = { settings: { normal_product_ids: [], subsidy_product_ids: [] } };
+    else if (url.endsWith('/dashboard')) data = { dependency: { enabled: true }, economics: { plans: [] } };
+    else if (url.endsWith('/products')) data = { list: [] };
+    else throw new Error('unexpected request: ' + url);
+    return { text: async () => JSON.stringify({ status: 200, data }) };
+  };
+  const context = {
+    document: { getElementById: get, createElement: element }, fetch,
+    window: { location: { pathname: '/admin/plugin/1/index.htm' } },
+    localStorage: { getItem: () => '' }, clearTimeout, setTimeout,
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/group-buy-admin.js'), 'utf8'), context);
+  await new Promise(resolve => setImmediate(resolve));
+  get('cgb-refresh-groups').onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  for (let n = 0; n < 10; n++) {
+    get('cgb-groups-next').onclick();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(requestedPages, Array.from({ length: 11 }, (_, i) => i + 1));
+  assert.equal(get('cgb-groups').children[0].children[0].textContent, 'GB-1');
+  assert.equal(get('cgb-groups-next').disabled, true);
+  assert.match(get('cgb-groups-page').textContent, /共 501 条/);
+});
+
 test('管理员可用准确 ID 搜到初始 500 条之外的商品并选入白名单', async () => {
   const nodes = new Map();
   const get = id => {

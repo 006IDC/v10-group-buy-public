@@ -15,7 +15,8 @@
     var inviteTarget = /^\d+$/.test(inviteParam || '') ? Number(inviteParam) : 0;
     var state = {
       data: {}, mode: 'normal', productId: 0, targetSize: 3,
-      requestId: newRequestId(), inviteTarget: inviteTarget, inviteHandled: false, share: null
+      requestId: newRequestId(), inviteTarget: inviteTarget, inviteHandled: false, share: null,
+      groups: [], groupsPage: 1, groupsCount: 0, memberships: [], membershipsPage: 1, membershipsCount: 0
     };
     var messageTimer = 0;
 
@@ -568,7 +569,7 @@
       if (!state.inviteTarget || state.inviteHandled) return;
       state.inviteHandled = true;
       var target = null;
-      (data.open_groups || []).forEach(function (group) {
+      state.groups.forEach(function (group) {
         if (Number(group.id) === state.inviteTarget) target = group;
       });
       setTab('groups');
@@ -587,17 +588,58 @@
     function load() {
       return request('').then(function (data) {
         state.data = data;
+        state.groups = data.open_groups || [];
+        state.groupsPage = 1;
+        state.groupsCount = Number(data.open_groups_count || state.groups.length);
+        state.memberships = data.memberships || [];
+        state.membershipsPage = 1;
+        state.membershipsCount = Number(data.memberships_count || state.memberships.length);
         var valid = false;
         productsForMode().forEach(function (product) {
           if (Number(product.id) === Number(state.productId)) valid = true;
         });
         if (!valid) state.productId = 0;
         renderCreate();
-        renderGroups(data.open_groups || []);
-        renderMine(data.memberships || []);
-        handleInviteTarget(data);
-        return data;
+        var inviteLoaded = state.inviteTarget && !state.inviteHandled && !state.groups.some(function (group) {
+          return Number(group.id) === state.inviteTarget;
+        }) ? request('/group/' + state.inviteTarget).then(function (result) {
+          var group = result.group;
+          if (group && group.status === 'gathering' && Number(group.expire_time) > Date.now() / 1000) state.groups.unshift(group);
+        }).catch(function () {}) : Promise.resolve();
+        return inviteLoaded.then(function () {
+          renderGroups(state.groups);
+          renderMine(state.memberships);
+          updateMoreButtons();
+          handleInviteTarget(data);
+          return data;
+        });
       });
+    }
+    function updateMoreButtons() {
+      el('cgb-groups-more').hidden = state.groupsPage * 20 >= state.groupsCount;
+      el('cgb-mine-more').hidden = state.membershipsPage * 20 >= state.membershipsCount;
+    }
+    function loadMore(kind) {
+      var groups = kind === 'groups';
+      var control = el(groups ? 'cgb-groups-more' : 'cgb-mine-more');
+      var page = (groups ? state.groupsPage : state.membershipsPage) + 1;
+      control.disabled = true;
+      request('/' + (groups ? 'groups' : 'memberships') + '?page=' + page).then(function (data) {
+        if (groups) {
+          state.groupsPage = page;
+          state.groupsCount = Number(data.count || 0);
+          (data.list || []).forEach(function (item) {
+            if (!state.groups.some(function (existing) { return Number(existing.id) === Number(item.id); })) state.groups.push(item);
+          });
+          renderGroups(state.groups);
+        } else {
+          state.membershipsPage = page;
+          state.membershipsCount = Number(data.count || 0);
+          state.memberships = state.memberships.concat(data.list || []);
+          renderMine(state.memberships);
+        }
+        updateMoreButtons();
+      }).catch(function (error) { message(error.message, false); }).finally(function () { control.disabled = false; });
     }
     function refresh() {
       var refreshButton = el('cgb-client-refresh');
@@ -622,6 +664,8 @@
     createControl.onclick = createGroup;
     createControl.setAttribute('data-cgb-bound', '1');
     el('cgb-client-refresh').onclick = refresh;
+    el('cgb-groups-more').onclick = function () { loadMore('groups'); };
+    el('cgb-mine-more').onclick = function () { loadMore('memberships'); };
     el('cgb-share-close').onclick = closeShare;
     el('cgb-share-modal').onclick = function (event) {
       if (event.target && event.target.getAttribute('data-share-close') === '1') closeShare();

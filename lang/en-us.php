@@ -10,6 +10,7 @@ return [
     'clientarea_auth_community_group_buy_access' => 'Use group buy',
     'clientarea_auth_community_group_buy_overview' => 'View group buy overview',
     'clientarea_auth_community_group_buy_groups' => 'View groups',
+    'clientarea_auth_community_group_buy_memberships' => 'View my group history',
     'clientarea_auth_community_group_buy_group_detail' => 'View group detail',
     'clientarea_auth_community_group_buy_share' => 'Generate group invite link and poster',
     'clientarea_auth_community_group_buy_create' => 'Create a group',

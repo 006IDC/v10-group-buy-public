@@ -17,6 +17,11 @@ class IndexController extends PluginBaseController
         return $this->ok(GroupBuyService::groups($this->request->param(), true));
     }
 
+    public function memberships()
+    {
+        return $this->ok(GroupBuyService::memberships($this->request->param()));
+    }
+
     public function groupDetail()
     {
         $detail = GroupBuyService::groupDetail((int) $this->request->param('id', 0), true);

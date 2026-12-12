@@ -1,5 +1,5 @@
 <title>拼团优惠</title>
-<link rel="stylesheet" href="/plugins/addon/community_group_buy/public/group-buy.css?v=1.0.0">
+<link rel="stylesheet" href="/plugins/addon/community_group_buy/public/group-buy.css?v=1.0.6">
 </head>
 <body>
 <div id="mainLoading"><div class="ddr ddr1"></div><div class="ddr ddr2"></div><div class="ddr ddr3"></div><div class="ddr ddr4"></div><div class="ddr ddr5"></div></div>
@@ -22,8 +22,8 @@
         </section>
       </section>
 
-      <section class="cgb-panel" data-client-panel="groups"><div class="cgb-section-head"><div><h2>正在等待成员的拼团</h2><p>选择你想买的商品与拼团模式参加。</p></div><button id="cgb-client-refresh" class="cgb-btn" type="button">刷新</button></div><div id="cgb-client-groups" class="cgb-client-grid"></div></section>
-      <section class="cgb-panel" data-client-panel="mine"><div id="cgb-client-mine" class="cgb-card-list"></div></section>
+      <section class="cgb-panel" data-client-panel="groups"><div class="cgb-section-head"><div><h2>正在等待成员的拼团</h2><p>选择你想买的商品与拼团模式参加。</p></div><button id="cgb-client-refresh" class="cgb-btn" type="button">刷新</button></div><div id="cgb-client-groups" class="cgb-client-grid"></div><button id="cgb-groups-more" class="cgb-btn" type="button" hidden>加载更多拼团</button></section>
+      <section class="cgb-panel" data-client-panel="mine"><div id="cgb-client-mine" class="cgb-card-list"></div><button id="cgb-mine-more" class="cgb-btn" type="button" hidden>加载更多记录</button></section>
 
       <div id="cgb-share-modal" class="cgb-share-modal" role="dialog" aria-modal="true" aria-labelledby="cgb-share-title" hidden>
         <div class="cgb-share-backdrop" data-share-close="1"></div>
@@ -43,7 +43,7 @@
     </main>
   </el-main></el-container></el-container>
 </div>
-<script src="/plugins/addon/community_group_buy/public/group-buy-client.js?v=1.0.0"></script>
+<script src="/plugins/addon/community_group_buy/public/group-buy-client.js?v=1.0.6"></script>
 <script>
 (function () {
   function startFeature() { if (window.__cgbMounted) return; window.__cgbMounted = true; window.dispatchEvent(new Event('cgb:client-shell-mounted')); }

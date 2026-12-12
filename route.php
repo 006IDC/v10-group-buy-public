@@ -7,6 +7,8 @@ Route::group('console/v1/community_group_buy', function () {
         ->append(['_plugin' => 'community_group_buy', '_controller' => 'index', '_action' => 'overview']);
     Route::get('groups', "\\addon\\community_group_buy\\controller\\clientarea\\IndexController@groups")
         ->append(['_plugin' => 'community_group_buy', '_controller' => 'index', '_action' => 'groups']);
+    Route::get('memberships', "\\addon\\community_group_buy\\controller\\clientarea\\IndexController@memberships")
+        ->append(['_plugin' => 'community_group_buy', '_controller' => 'index', '_action' => 'memberships']);
     Route::get('group/:id', "\\addon\\community_group_buy\\controller\\clientarea\\IndexController@groupDetail")
         ->append(['_plugin' => 'community_group_buy', '_controller' => 'index', '_action' => 'group_detail']);
     Route::get('group/:id/share', "\\addon\\community_group_buy\\controller\\clientarea\\IndexController@share")
