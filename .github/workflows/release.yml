@@ -51,10 +51,18 @@ jobs:
           php tools/repository_audit.php
           mkdir -p dist
           php tools/build_release.php
-          php tools/build_source_archive.php
           (cd dist && sha256sum *.zip > SHA256SUMS.txt)
           unzip -tq dist/*_v10_import.zip
 
+      - name: Check version and install path
+        run: |
+          tag="$RELEASE_REF"
+          test "$tag" = "$(jq -r .version docs/RELEASE-ASSETS.json)"
+          installer="dist/$(jq -r .installer docs/RELEASE-ASSETS.json)"
+          unzip -tq "$installer"
+          unzip -Z1 "$installer" | grep -Fx 'addon/community_group_buy/CommunityGroupBuy.php'
+          unzip -p "$installer" 'addon/community_group_buy/CommunityGroupBuy.php' | grep -F "'${tag#v}'"
+          if unzip -Z1 "$installer" | grep -v '^addon/community_group_buy/'; then exit 1; fi
       - name: Generate SPDX SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -80,7 +88,7 @@ jobs:
       - name: Create draft and publish immutable GitHub release
         run: |
           gh release view "$RELEASE_REF" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_REF" --verify-tag --generate-notes --draft
+            gh release create "$RELEASE_REF" --verify-tag --notes-file "docs/RELEASE-${RELEASE_REF#v}.md" --draft
           draft=$(gh release view "$RELEASE_REF" --json isDraft --jq .isDraft)
           if [[ "$draft" == false ]]; then
             # Publishing a tested draft can itself trigger the tag workflow.
@@ -100,5 +108,5 @@ jobs:
             exit 0
           fi
           test "$draft" = true
-          gh release upload "$RELEASE_REF" dist/* --clobber
+          gh release upload "$RELEASE_REF" dist/* docs/INSTALLATION.md docs/COMPATIBILITY.md --clobber
           gh release edit "$RELEASE_REF" --draft=false
