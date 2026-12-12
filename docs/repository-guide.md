@@ -1,4 +1,4 @@
-> 1.0.5的安装与升级见[安装说明](INSTALLATION.md)，兼容范围见[COMPATIBILITY](COMPATIBILITY.md)：目标为指定10.7.5，原生mobile和10.4.6未验。
+> 1.0.6的安装与升级见[安装说明](INSTALLATION.md)，兼容范围见[COMPATIBILITY](COMPATIBILITY.md)：目标为指定10.7.5，原生mobile和10.4.6未验。
 
 # V10 商品拼团插件 · 使用说明
 
@@ -8,14 +8,14 @@
 
 ## 使用前确认
 
-- 当前源码版本：`1.0.5`；稳定身份为 `CommunityGroupBuy / community_group_buy`。
+- 当前源码版本：`1.0.6`；稳定身份为 `CommunityGroupBuy / community_group_buy`。
 - 目标基线为指定 V10 10.7.5、PHP 7.4.34、MySQL 5.7.44；其他组合须另验。
 - 需 BCMath、Mbstring；必须启用对应的官方“优惠码插件（基础版）”`PromoCode` 4.2.3。本地构建 ZIP 另需 Zip 扩展。
 - 0.1 元模式默认关闭，是预算控制的获客补贴，不是保本方案。续费仍由 V10 按当时正常价格处理。
 
 ## 安装与首次配置
 
-1. 下载 1.0.5 安装 ZIP，解压到 `public/plugins/`，在后台「应用列表」安装并启用；不要上传 GitHub 自动生成的 Source code 压缩包。
+1. 下载 1.0.6 安装 ZIP，解压到 `public/plugins/`，在后台「应用列表」安装并启用；不要上传 GitHub 自动生成的 Source code 压缩包。
 2. 配置 V10 会员中心可信 HTTPS 地址，按名称或准确 ID 搜索普通拼团商品白名单并保存；重开设置核对。验证 3 人、5 人、10 人团入口。
 3. 如需补贴模式，使用独立的基础商品白名单，先设置总预算、每用户终身次数、成团时限和成团后购买时间。
 4. 核对整团预留亏损后，再单独开启 0.1 元模式。

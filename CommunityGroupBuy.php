@@ -19,7 +19,7 @@ class CommunityGroupBuy extends Plugin
         'title' => '商品拼团',
         'description' => '用户自助选商品发起3人、5人、10人团，支持白名单内10人全0.1元基础款，只优惠首次开通。',
         'author' => '006IDC',
-        'version' => '1.0.5',
+        'version' => '1.0.6',
     ];
 
     public function install()
@@ -306,35 +306,32 @@ class CommunityGroupBuy extends Plugin
 
     /**
      * 10.4.6 的 PluginModel::pluginUpgradeAuth() 不同步 auth_clientarea.php，
-     * 因此新增只读分享动作需要由插件自身幂等补到官方权限表。
+     * 因此新增只读动作需要由插件自身幂等补到官方权限表。
      */
     private function ensureClientareaSharePermission()
     {
         $plugin = 'CommunityGroupBuy';
-        $ruleName = 'addon\\community_group_buy\\controller\\clientarea\\IndexController::share';
-        $ruleId = (int) Db::name('clientarea_auth_rule')->where('name', $ruleName)->value('id');
-        if ($ruleId <= 0) {
-            $ruleId = (int) Db::name('clientarea_auth_rule')->insertGetId([
-                'name' => $ruleName,
-                'title' => 'clientarea_auth_community_group_buy_share',
-                'module' => 'addon',
-                'plugin' => $plugin,
-            ]);
-        } else {
-            Db::name('clientarea_auth_rule')->where('id', $ruleId)->update([
-                'title' => 'clientarea_auth_community_group_buy_share',
-                'module' => 'addon',
-                'plugin' => $plugin,
-            ]);
-        }
         $authId = (int) Db::name('clientarea_auth')->where('module', 'addon')->where('plugin', $plugin)
             ->where('title', 'clientarea_auth_community_group_buy_access')->value('id');
-        if ($authId > 0 && Db::name('clientarea_auth_rule_link')
-            ->where('clientarea_auth_rule_id', $ruleId)->where('clientarea_auth_id', $authId)->count() === 0) {
-            Db::name('clientarea_auth_rule_link')->insert([
-                'clientarea_auth_rule_id' => $ruleId,
-                'clientarea_auth_id' => $authId,
-            ]);
+        foreach (['share', 'memberships'] as $action) {
+            $ruleName = 'addon\\community_group_buy\\controller\\clientarea\\IndexController::' . $action;
+            $title = 'clientarea_auth_community_group_buy_' . $action;
+            $ruleId = (int) Db::name('clientarea_auth_rule')->where('name', $ruleName)->value('id');
+            if ($ruleId <= 0) {
+                $ruleId = (int) Db::name('clientarea_auth_rule')->insertGetId([
+                    'name' => $ruleName, 'title' => $title, 'module' => 'addon', 'plugin' => $plugin,
+                ]);
+            } else {
+                Db::name('clientarea_auth_rule')->where('id', $ruleId)->update([
+                    'title' => $title, 'module' => 'addon', 'plugin' => $plugin,
+                ]);
+            }
+            if ($authId > 0 && Db::name('clientarea_auth_rule_link')
+                ->where('clientarea_auth_rule_id', $ruleId)->where('clientarea_auth_id', $authId)->count() === 0) {
+                Db::name('clientarea_auth_rule_link')->insert([
+                    'clientarea_auth_rule_id' => $ruleId, 'clientarea_auth_id' => $authId,
+                ]);
+            }
         }
     }
 

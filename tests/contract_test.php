@@ -40,7 +40,7 @@ foreach (['install', 'upgrade', 'uninstall', 'beforeOrderCreate', 'afterOrderCre
     containsContract($entry, 'public function ' . $method . '(', 'V10 生命周期/Hook');
 }
 containsContract($entry, "'name' => 'CommunityGroupBuy'", '稳定插件标识');
-containsContract($entry, "'version' => '1.0.5'", '插件版本');
+containsContract($entry, "'version' => '1.0.6'", '插件版本');
 containsContract($entry, "'author' => '006IDC'", '唯一作者');
 containsContract($entry, 'GroupBuyService::assertPromoCodeEnabled()', '安装升级先核官方优惠码启用');
 containsContract($entry, "in_array('target_client_id', PromoCodeModel::getTableFields(), true)", '安装升级核定向客户字段');
@@ -74,6 +74,12 @@ containsContract($clientController, "param('target_size'", '用户选人数发�
 containsContract($clientController, "param('mode'", '用户选模式发团');
 containsContract($clientController, "param('request_id'", '发团幂等请求标识');
 containsContract($clientController, 'GroupBuyService::shareInfo', '拼团分享接口');
+containsContract($routes, "Route::get('memberships'", '我的拼团历史分页接口');
+containsContract(file_get_contents($root . '/auth_clientarea.php'), 'IndexController::memberships', '历史分页接口权限');
+containsContract($service, 'public static function memberships($param = [])', '历史记录分页');
+containsContract($service, "'count' => \$count, 'page' => \$page, 'limit' => \$limit", '列表真实总数与分页元数据');
+containsContract($entry, 'GroupBuyService::expireDueRows();', '官方定时钩子处理过期');
+excludesContract($service, 'self::expireDueRows();', '页面或交易请求不得全表清理过期记录');
 
 containsContract($service, 'const DEFAULT_RATES = [3 => 9000, 5 => 8000, 10 => 7000]', '9/8/7 折方案');
 containsContract($service, 'const COST_RATE_BPS = 6500', '65% 成本率');

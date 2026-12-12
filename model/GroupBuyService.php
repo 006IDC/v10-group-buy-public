@@ -23,13 +23,12 @@ final class GroupBuyService
 
     public static function dashboard()
     {
-        self::expireDueRows();
         $settings = self::settings();
         return [
             'normal_products' => count($settings['normal_product_ids']),
             'subsidy_products' => count($settings['subsidy_product_ids']),
             'subsidy_enabled' => $settings['subsidy_enabled'],
-            'gathering_groups' => (int) Db::name('addon_community_group_buy_group')->where('status', 'gathering')->count(),
+            'gathering_groups' => (int) Db::name('addon_community_group_buy_group')->where('status', 'gathering')->where('expire_time', '>', time())->count(),
             'success_groups' => (int) Db::name('addon_community_group_buy_group')->where('status', 'success')->count(),
             'paid_members' => (int) Db::name('addon_community_group_buy_member')->where('status', 'used')->count(),
             'subsidy_members' => (int) Db::name('addon_community_group_buy_member')->alias('m')
@@ -161,7 +160,8 @@ final class GroupBuyService
 
     public static function groups($param = [], $clientView = false)
     {
-        self::expireDueRows();
+        $page = max(1, min(1000000, (int) ($param['page'] ?? 1)));
+        $limit = max(1, min(100, (int) ($param['limit'] ?? ($clientView ? 20 : 50))));
         $query = Db::name('addon_community_group_buy_group')->alias('g')
             ->leftJoin('product p', 'p.id=g.product_id')
             ->field('g.*,p.name as product_name,p.hidden as product_hidden');
@@ -175,7 +175,7 @@ final class GroupBuyService
             $query->where('g.product_id', (int) $param['product_id']);
         }
         if ($clientView) {
-            $query->where('g.status', 'gathering');
+            $query->where('g.status', 'gathering')->where('g.expire_time', '>', time());
             $settings = self::settings();
             $normalIds = $settings['normal_product_ids'];
             $subsidyIds = $settings['subsidy_enabled'] ? $settings['subsidy_product_ids'] : [];
@@ -201,7 +201,8 @@ final class GroupBuyService
                 }
             })->where('p.hidden', 0);
         }
-        $list = $query->order('g.id', 'desc')->limit(500)->select()->toArray();
+        $count = (int) (clone $query)->count();
+        $list = $query->order('g.id', 'desc')->limit(($page - 1) * $limit, $limit)->select()->toArray();
         $clientId = $clientView ? self::clientId() : 0;
         $joinedGroupIds = [];
         if ($clientView && $clientId > 0 && !empty($list)) {
@@ -212,18 +213,20 @@ final class GroupBuyService
             }
         }
         foreach ($list as &$row) {
+            if ((string) $row['status'] === 'gathering' && (int) $row['expire_time'] <= time()) {
+                $row['status'] = 'expired';
+            }
             $row = self::decorateGroup($row);
             if ($clientView) {
                 $row['joined_by_me'] = isset($joinedGroupIds[(int) $row['id']]);
                 $row = self::clientGroupView($row);
             }
         }
-        return ['list' => $list, 'count' => count($list)];
+        return ['list' => $list, 'count' => $count, 'page' => $page, 'limit' => $limit];
     }
 
     public static function groupDetail($id, $clientView = false)
     {
-        self::expireDueRows();
         $group = Db::name('addon_community_group_buy_group')->alias('g')
             ->leftJoin('product p', 'p.id=g.product_id')
             ->where('g.id', (int) $id)->field('g.*,p.name as product_name,p.hidden as product_hidden')->find();
@@ -240,7 +243,7 @@ final class GroupBuyService
                 ? in_array((int) $group['product_id'], $settings['normal_product_ids'], true)
                 : ($mode === 'subsidy' && !empty($settings['subsidy_enabled'])
                     && in_array((int) $group['product_id'], $settings['subsidy_product_ids'], true));
-            $publiclyVisible = (string) $group['status'] === 'gathering'
+            $publiclyVisible = (string) $group['status'] === 'gathering' && (int) $group['expire_time'] > time()
                 && (int) ($group['product_hidden'] ?? 1) === 0 && $allowed;
             if (!$isMember && !$publiclyVisible) {
                 return null;
@@ -281,7 +284,6 @@ final class GroupBuyService
      */
     public static function shareInfo($id, $origin)
     {
-        self::expireDueRows();
         $group = Db::name('addon_community_group_buy_group')->alias('g')
             ->leftJoin('product p', 'p.id=g.product_id')
             ->where('g.id', (int) $id)
@@ -343,8 +345,6 @@ final class GroupBuyService
 
     public static function overview()
     {
-        self::expireDueRows();
-        $clientId = self::clientId();
         $settings = self::settings();
         $normalProducts = self::eligibleProducts($settings['normal_product_ids']);
         $subsidyProducts = $settings['subsidy_enabled'] ? self::eligibleProducts($settings['subsidy_product_ids']) : [];
@@ -352,6 +352,32 @@ final class GroupBuyService
             $product['subsidy_unit_loss'] = self::unitLoss($product['price']);
         }
         $groups = self::groups(['status' => 'gathering'], true);
+        $memberships = self::memberships();
+        return [
+            'products' => ['normal' => $normalProducts, 'subsidy' => $subsidyProducts],
+            'open_groups' => $groups['list'],
+            'open_groups_count' => $groups['count'],
+            'memberships' => $memberships['list'],
+            'memberships_count' => $memberships['count'],
+            'rules' => [
+                'rates' => self::DEFAULT_RATES,
+                'sizes' => [3, 5, 10],
+                'subsidy_enabled' => $settings['subsidy_enabled'],
+                'subsidy_price' => self::SUBSIDY_PRICE,
+                'renewal_notice' => '团购只优惠首次开通，第二个月起按商品当时的 V10 正常续费价执行。',
+                'subsidy_notice' => '10人0.1元团中每个成员的首次开通价都是0.1元，仅限后台白名单基础款。',
+            ],
+        ];
+    }
+
+    public static function memberships($param = [])
+    {
+        $clientId = self::clientId();
+        $page = max(1, min(1000000, (int) ($param['page'] ?? 1)));
+        $limit = max(1, min(100, (int) ($param['limit'] ?? 20)));
+        $query = Db::name('addon_community_group_buy_member')->alias('m')
+            ->where('m.client_id', $clientId);
+        $count = (int) (clone $query)->count();
         $memberships = Db::name('addon_community_group_buy_member')->alias('m')
             ->leftJoin('addon_community_group_buy_group g', 'g.id=m.group_id')
             ->leftJoin('product p', 'p.id=g.product_id')
@@ -360,8 +386,18 @@ final class GroupBuyService
             ->leftJoin('product lp', 'lp.id=pcp.product_id')
             ->where('m.client_id', $clientId)
             ->field('m.*,pc.code,g.group_no,g.product_id,g.mode,g.target_size,g.joined_count,g.status as group_status,g.price_rate_bps,g.expire_time as group_expire_time,g.claim_expire_time,p.name as product_name,pcp.product_id as legacy_product_id,lp.name as legacy_product_name')
-            ->order('m.id', 'desc')->limit(100)->select()->toArray();
+            ->order('m.id', 'desc')->limit(($page - 1) * $limit, $limit)->select()->toArray();
         foreach ($memberships as &$membership) {
+            if ((string) $membership['group_status'] === 'gathering'
+                && (int) $membership['group_expire_time'] <= time()
+                && (string) $membership['status'] === 'joined') {
+                $membership['status'] = 'expired';
+                $membership['group_status'] = 'expired';
+            }
+            if (in_array((string) $membership['status'], ['issued', 'prepared'], true)
+                && (int) $membership['expire_time'] <= time()) {
+                $membership['status'] = 'expired';
+            }
             if ((string) $membership['mode'] === 'legacy' && (int) $membership['legacy_product_id'] > 0) {
                 $membership['product_id'] = (int) $membership['legacy_product_id'];
                 $membership['product_name'] = (string) $membership['legacy_product_name'];
@@ -376,19 +412,7 @@ final class GroupBuyService
                 ? (string) $membership['code'] : '';
             $membership = self::clientMembershipView($membership);
         }
-        return [
-            'products' => ['normal' => $normalProducts, 'subsidy' => $subsidyProducts],
-            'open_groups' => $groups['list'],
-            'memberships' => $memberships,
-            'rules' => [
-                'rates' => self::DEFAULT_RATES,
-                'sizes' => [3, 5, 10],
-                'subsidy_enabled' => $settings['subsidy_enabled'],
-                'subsidy_price' => self::SUBSIDY_PRICE,
-                'renewal_notice' => '团购只优惠首次开通，第二个月起按商品当时的 V10 正常续费价执行。',
-                'subsidy_notice' => '10人0.1元团中每个成员的首次开通价都是0.1元，仅限后台白名单基础款。',
-            ],
-        ];
+        return ['list' => $memberships, 'count' => $count, 'page' => $page, 'limit' => $limit];
     }
 
     public static function createGroup($productId, $targetSize, $mode, $requestId = '')
@@ -397,7 +421,6 @@ final class GroupBuyService
         if ($clientId <= 0) {
             return ['status' => 401, 'msg' => '请先登录'];
         }
-        self::expireDueRows();
         try {
             $data = Db::transaction(function () use ($productId, $targetSize, $mode, $requestId, $clientId) {
                 $plugin = self::pluginRow(true);
@@ -475,7 +498,6 @@ final class GroupBuyService
         if ($clientId <= 0) {
             return ['status' => 401, 'msg' => '请先登录'];
         }
-        self::expireDueRows();
         try {
             $data = Db::transaction(function () use ($groupId, $clientId) {
                 $candidate = Db::name('addon_community_group_buy_group')->where('id', (int) $groupId)->find();
@@ -1188,7 +1210,12 @@ final class GroupBuyService
         $active = Db::name('addon_community_group_buy_member')->alias('m')
             ->join('addon_community_group_buy_group g', 'g.id=m.group_id')
             ->where('m.client_id', (int) $clientId)->where('g.mode', (string) $mode)
-            ->whereIn('m.status', self::ACTIVE_MEMBER_STATUSES);
+            ->whereIn('m.status', self::ACTIVE_MEMBER_STATUSES)
+            ->where(function ($q) {
+                $q->where('g.status', 'success')->whereOr(function ($gathering) {
+                    $gathering->where('g.status', 'gathering')->where('g.expire_time', '>', time());
+                });
+            });
         if ((string) $mode === 'normal') {
             $active->where('g.product_id', (int) $productId);
         }
@@ -1263,7 +1290,12 @@ final class GroupBuyService
 
     private static function reservedLoss()
     {
-        return Money::normalize(Db::name('addon_community_group_buy_group')->sum('reserved_loss'));
+        return Money::normalize(Db::name('addon_community_group_buy_group')
+            ->where(function ($q) {
+                $q->where('status', 'success')->whereOr(function ($gathering) {
+                    $gathering->where('status', 'gathering')->where('expire_time', '>', time());
+                });
+            })->sum('reserved_loss'));
     }
 
     private static function unitLoss($referencePrice)

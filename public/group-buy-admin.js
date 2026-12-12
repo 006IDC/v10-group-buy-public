@@ -4,7 +4,7 @@
   if (!root) return;
   var adminSegment = window.location.pathname.split('/').filter(Boolean)[0] || 'admin';
   var apiBase = '/' + adminSegment + '/v1/community_group_buy';
-  var state = { products: [], searchResults: { normal: null, subsidy: null }, settings: null, original: null, normal: [], subsidy: [] };
+  var state = { products: [], searchResults: { normal: null, subsidy: null }, settings: null, original: null, normal: [], subsidy: [], groupsPage: 1 };
   var messageTimer = 0;
   var searchTimers = { normal: 0, subsidy: 0 };
 
@@ -133,9 +133,11 @@
     }).catch(function (error) { message(error.message, false); }).finally(function () { button.disabled = false; button.textContent = oldText; });
   }
 
-  function loadGroups(showResult) {
+  function loadGroups(showResult, page) {
     var button = el('cgb-refresh-groups'); var oldText = button.textContent; button.disabled = true; button.textContent = '正在刷新…';
-    return request('/groups').then(function (data) {
+    page = page || state.groupsPage;
+    return request('/groups?page=' + page).then(function (data) {
+      state.groupsPage = page;
       var body = el('cgb-groups'); body.textContent = '';
       (data.list || []).forEach(function (group) {
         var tr = node('tr');
@@ -145,6 +147,10 @@
         body.appendChild(tr);
       });
       if (!data.list || !data.list.length) { var tr = node('tr'); var td = node('td', 'cgb-empty', '暂无拼团记录'); td.colSpan = 7; tr.appendChild(td); body.appendChild(tr); }
+      var totalPages = Math.max(1, Math.ceil(Number(data.count || 0) / Number(data.limit || 50)));
+      el('cgb-groups-page').textContent = '第 ' + state.groupsPage + ' / ' + totalPages + ' 页，共 ' + Number(data.count || 0) + ' 条';
+      el('cgb-groups-prev').disabled = state.groupsPage <= 1;
+      el('cgb-groups-next').disabled = state.groupsPage >= totalPages;
       if (showResult) message('拼团记录已更新', true);
     }).catch(function (error) { message(error.message, false); }).finally(function () { button.disabled = false; button.textContent = oldText; });
   }
@@ -159,5 +165,7 @@
   el('cgb-normal-search').oninput = function () { searchProducts('normal'); };
   el('cgb-subsidy-search').oninput = function () { searchProducts('subsidy'); };
   el('cgb-settings-form').addEventListener('submit', saveSettings); el('cgb-refresh-groups').onclick = function () { loadGroups(true); };
+  el('cgb-groups-prev').onclick = function () { if (state.groupsPage > 1) loadGroups(false, state.groupsPage - 1); };
+  el('cgb-groups-next').onclick = function () { if (!el('cgb-groups-next').disabled) loadGroups(false, state.groupsPage + 1); };
   Promise.all([loadProducts(), loadSettings(), loadDashboard()]).catch(function (error) { message(error.message, false); });
 })();

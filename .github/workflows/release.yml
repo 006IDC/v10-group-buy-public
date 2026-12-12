@@ -34,7 +34,7 @@ jobs:
       - name: Check out release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.RELEASE_REF }}
+          ref: refs/tags/${{ env.RELEASE_REF }}
           path: community_group_buy
 
       - name: Set up PHP
@@ -48,6 +48,7 @@ jobs:
         run: |
           php tests/money_test.php
           php tests/contract_test.php
+          php tests/group_pagination_test.php
           php tools/repository_audit.php
           mkdir -p dist
           php tools/build_release.php
