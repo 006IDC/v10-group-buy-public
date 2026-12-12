@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_call:
   pull_request:
 
@@ -27,7 +27,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
           path: community_group_buy
+      - name: Scan source and history for secrets and private data
+        if: matrix.php == '8.3'
+        run: bash .github/privacy.sh source
+
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
@@ -58,3 +63,6 @@ jobs:
         run: php tools/build_release.php
       - name: Verify V10 release metadata and archive
         run: python3 tools/check_package.py
+      - name: Scan verified packages for secrets and private data
+        if: matrix.php == '8.3'
+        run: bash .github/privacy.sh package
