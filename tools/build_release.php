@@ -15,7 +15,7 @@ if (!extension_loaded('zip')) {
     releaseFail('需要 PHP Zip 扩展');
 }
 $entry = (string) file_get_contents($root . '/CommunityGroupBuy.php');
-if (preg_match("/['\"]version['\"]\s*=>\s*['\"]([0-9]+\.[0-9]+\.[0-9]+)['\"]/", $entry, $match) !== 1) {
+if (preg_match("/['\"]version['\"]\s*=>\s*['\"]([0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?)['\"]/", $entry, $match) !== 1) {
     releaseFail('无法读取插件版本');
 }
 $version = $match[1];
