@@ -3,6 +3,7 @@ namespace think\facade {
     class Db
     {
         public static $knownCode = '';
+        public static $issued = [];
         public static function name($table) { return new Query($table); }
         public static function transaction($work) { return $work(); }
     }
@@ -12,15 +13,35 @@ namespace think\facade {
         private $code = '';
         public function __construct($table) { $this->table = $table; }
         public function where($field, $value) { if ($field === 'code') $this->code = $value; return $this; }
+        public function insertGetId($data) { Db::$issued = $data; return 1; }
+        public function insert($data) { return true; }
         public function count() { return 0; }
         public function value($field) { return $this->table === 'addon_promo_code' && strcasecmp($this->code, Db::$knownCode) === 0 ? 1 : 0; }
-        public function find() { return $this->table === 'addon_community_group_buy_member' ? ['group_id' => 1, 'promo_code_id' => 1] : null; }
+        public function find() { if ($this->table === 'plugin') return ['status' => 1]; return $this->table === 'addon_community_group_buy_member' ? ['group_id' => 1, 'promo_code_id' => 1] : null; }
         public function lock($value) { return $this; }
     }
 }
 namespace {
+    function hook($name, $params)
+    {
+        if ($name !== 'client_discount_by_amount' || $params['scene'] !== 'host') {
+            throw new \RuntimeException('unexpected discount context');
+        }
+        return [['status' => 200, 'data' => ['discount' => '5.00']]];
+    }
+    require dirname(__DIR__) . '/lib/Money.php';
     require dirname(__DIR__) . '/model/GroupBuyService.php';
     $class = new \ReflectionClass(\addon\community_group_buy\model\GroupBuyService::class);
+    $issue = $class->getMethod('createNativePromoCode');
+    if (PHP_VERSION_ID < 80100) $issue->setAccessible(true);
+    foreach (['subsidy' => ['replace_price', '0.10', 1], 'normal' => ['percent', '5.00', 0]] as $mode => $expected) {
+        $issue->invoke(null, 'Gn1ABCdef', 7, $mode, ['id' => 1, 'price_rate_bps' => 9000,
+            'subsidy_reference_price' => '100.00'], 11, time(), time() + 60);
+        $coupon = \think\facade\Db::$issued;
+        if ([$coupon['type'], $coupon['value'], $coupon['exclude_with_client_level']] !== $expected) {
+            throw new \RuntimeException('固定价团必须排除等级叠加，普通团只补齐差额');
+        }
+    }
     $method = $class->getMethod('newCode');
     if (PHP_VERSION_ID < 80100) $method->setAccessible(true);
     foreach (['GBN' => 'Gn', 'GBS' => 'Gs'] as $prefix => $mode) {
@@ -55,6 +76,29 @@ namespace {
             || strpos((string) ($result['msg'] ?? ''), '团购记录不存在') === false) {
             fwrite(STDERR, "FAIL: native order hook skipped a short group coupon\n");
             exit(1);
+        }
+        $noise = ['note' => $candidate, 'metadata' => ['promo_code' => $candidate]];
+        $service = \addon\community_group_buy\model\GroupBuyService::class;
+        foreach ([
+            ['param' => ['customfield' => $noise]],
+            ['cart' => [['description' => $candidate, 'config_options' => ['promo_code' => $candidate]]]],
+        ] as $ordinary) {
+            if ($service::beforeOrderCreate($ordinary) !== true) {
+                throw new \RuntimeException('普通订单的备注、商品配置或报价码不能触发拼团核销');
+            }
+        }
+        if ($service::afterOrderCreate(23, $noise) !== true) {
+            throw new \RuntimeException('建单后仅核对原生用券字段');
+        }
+        $cartResult = $service::beforeOrderCreate(['cart' => [3 => ['customfield' => ['promo_code' => $candidate]]]]);
+        if (($cartResult['msg'] ?? '') !== '团购记录不存在') {
+            throw new \RuntimeException('购物车行级团码未识别');
+        }
+        try {
+            $service::afterOrderCreate(23, ['host_customfield' => [['id' => 7, 'customfield' => ['promo_code' => $candidate]]]]);
+            throw new \RuntimeException('漏掉原生产品行团码');
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== '团购权益只能用于新购订单') throw $e;
         }
         $variant = $candidate[0] . strtoupper($candidate[1]) . substr($candidate, 2);
         if (!preg_match('/[a-z]/', $variant)) {

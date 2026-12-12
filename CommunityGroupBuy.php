@@ -18,7 +18,7 @@ class CommunityGroupBuy extends Plugin
         'title' => '商品拼团',
         'description' => '用户自助选商品发起3人、5人、10人团，支持白名单内10人全0.1元基础款，只优惠首次开通。',
         'author' => '006IDC',
-        'version' => '1.0.2',
+        'version' => '1.0.3',
     ];
 
     public function install()
@@ -33,7 +33,6 @@ class CommunityGroupBuy extends Plugin
         $this->assertPromoCodeDependency();
         $this->migrate();
         $this->ensureHookRegistrations();
-        $this->ensureHookOrder();
         $this->ensureClientareaSharePermission();
         if (function_exists('lang_plugins')) {
             lang_plugins('', [], true);
@@ -256,13 +255,6 @@ class CommunityGroupBuy extends Plugin
                 Db::name('plugin_hook')->whereIn('id', array_map('intval', array_column(array_slice($rows, 1), 'id')))->delete();
             }
         }
-    }
-
-    private function ensureHookOrder()
-    {
-        // 让本插件的 after_order_create 在官方优惠码之后做最终金额对账。
-        Db::name('plugin')->where('module', 'addon')->where('name', 'CommunityGroupBuy')
-            ->update(['hook_order' => 1000, 'update_time' => time()]);
     }
 
     private function ensureClientareaNavigation()
