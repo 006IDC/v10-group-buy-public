@@ -1,7 +1,7 @@
 {
-  "version": "v1.0.3",
-  "installer": "community_group_buy_1.0.3_v10_import.zip",
-  "sha256": "23f8b7c4ade04c28dcf082038c0c0db4d40a45f7e822640ed8325ee4084a9fbb",
+  "version": "v1.0.4",
+  "installer": "community_group_buy_1.0.4_v10_import.zip",
+  "sha256": "5c678fd2e77405bd0e959286d2e8dc9f48f0b785d3c3c485a739abfcddf5a5bd",
   "prerelease": false,
   "runtime_members": 20,
   "install_directory": "public/plugins/addon/community_group_buy"
